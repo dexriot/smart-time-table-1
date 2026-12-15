@@ -1,0 +1,10 @@
+{
+  "name": "gcet-ai-timetable-planner",
+  "version": "2.0.0",
+  "private": true,
+  "description": "GCET AI Timetable Planner: student timetables, faculty portal and AI Studio (Excel upload + prompts)",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "xlsx": "^0.18.5" }
+}

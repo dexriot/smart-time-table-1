@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GCET AI Timetable Planner</title>
+<style>
+:root{
+ --bg:#050914;--panel:rgba(13,22,43,.78);--panel2:rgba(17,29,55,.88);
+ --ink:#edf4ff;--muted:#91a4c4;--line:rgba(130,169,231,.17);
+ --blue:#55a9ff;--cyan:#56e0f2;--violet:#9a8bff;--ok:#5ce0ae;
+ --bad:#ff718e;--soft:rgba(93,144,218,.12);color-scheme:dark;
+ font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{min-height:100%;scroll-behavior:smooth}
+body{
+ min-height:100vh;padding:26px clamp(14px,3vw,42px) 42px;color:var(--ink);
+ background:
+  radial-gradient(ellipse at 14% 5%,rgba(24,85,165,.23),transparent 34%),
+  radial-gradient(ellipse at 88% 18%,rgba(39,83,178,.17),transparent 28%),
+  linear-gradient(145deg,#050914 0%,#071126 48%,#030711 100%);
+ overflow-x:hidden;
+}
+body:before{
+ content:"";position:fixed;z-index:-2;inset:0;pointer-events:none;opacity:.23;
+ background-image:linear-gradient(rgba(125,164,225,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(125,164,225,.045) 1px,transparent 1px);
+ background-size:46px 46px;mask-image:linear-gradient(to bottom,black,transparent 85%);
+}
+body:after{
+ content:"";position:fixed;z-index:-1;pointer-events:none;width:440px;height:440px;right:-100px;top:90px;border-radius:50%;
+ background:radial-gradient(ellipse at center,transparent 0 23%,rgba(0,0,0,.98) 24% 34%,transparent 35% 39%,rgba(67,153,255,.15) 40%,rgba(87,194,255,.85) 42%,rgba(95,120,255,.26) 45%,transparent 58%);
+ filter:blur(1px);opacity:.5;transform:rotate(-18deg);animation:orbitGlow 10s ease-in-out infinite alternate;
+}
+@keyframes orbitGlow{from{transform:rotate(-18deg) scale(.94);opacity:.38}to{transform:rotate(18deg) scale(1.05);opacity:.68}}
+.wrap{max-width:1600px;margin:0 auto;position:relative}
+header{
+ display:flex;align-items:center;justify-content:space-between;gap:20px;
+ padding:5px 2px 26px;color:var(--ink);text-align:left;
+}
+.brand{display:flex;align-items:center;gap:14px}
+.brand-mark{
+ width:48px;height:48px;border-radius:16px;display:grid;place-items:center;
+ color:#eaf7ff;font-size:23px;font-weight:800;
+ background:radial-gradient(circle at 50% 50%,#050914 0 23%,#1c3d70 25%,#63d9ff 33%,#345ed3 43%,#101a38 62%);
+ box-shadow:0 0 28px rgba(67,157,255,.35),inset 0 0 15px rgba(113,203,255,.35);
+}
+header h1{font-size:clamp(1.2rem,2.2vw,1.8rem);letter-spacing:-.045em;line-height:1.15}
+header p{color:var(--muted);margin-top:6px;font-size:.83rem;line-height:1.5}
+.header-tag{border:1px solid rgba(86,224,242,.25);background:rgba(31,112,151,.12);color:#8de9f3;border-radius:999px;padding:8px 13px;font-size:.73rem;font-weight:750;letter-spacing:.08em;white-space:nowrap}
+.card{
+ background:linear-gradient(145deg,rgba(15,27,52,.9),rgba(8,16,33,.86));
+ border:1px solid var(--line);border-radius:22px;padding:clamp(14px,2vw,24px);
+ box-shadow:0 24px 70px rgba(0,0,0,.34),inset 0 1px 0 rgba(210,231,255,.055);
+ backdrop-filter:blur(18px);
+}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:20px;padding:2px 1px 18px;border-bottom:1px solid var(--line)}
+.bar label{display:block;font-size:.7rem;font-weight:750;color:#8da6cc;margin:0 0 7px 2px;text-transform:uppercase;letter-spacing:.1em}
+select,input,button{font:inherit}
+select,input[type=text]{
+ padding:11px 13px;border:1px solid rgba(132,170,225,.23);border-radius:12px;
+ background:#0b1730;color:var(--ink);max-width:290px;outline:none;transition:.2s;
+}
+select:focus,input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(85,169,255,.13)}
+button{border:1px solid transparent;cursor:pointer;border-radius:12px;padding:11px 16px;font-weight:700;color:#04101f;background:linear-gradient(110deg,#73c9ff,#65e3eb);box-shadow:0 7px 22px rgba(62,169,238,.18);transition:transform .18s,filter .18s,box-shadow .18s}
+button:hover{transform:translateY(-1px);filter:brightness(1.08);box-shadow:0 10px 28px rgba(62,169,238,.27)}
+button:active{transform:translateY(0)}
+button.ghost{background:rgba(103,144,202,.1);color:#c7d8f2;border-color:var(--line);box-shadow:none}
+button:disabled{opacity:.5;cursor:not-allowed}
+.status{font-size:.75rem;font-weight:750;padding:9px 12px;border-radius:999px;background:rgba(93,224,174,.1);border:1px solid rgba(93,224,174,.2);color:var(--ok);margin-left:auto}
+.grid{display:grid;grid-template-columns:minmax(0,1.72fr) minmax(340px,.88fr);gap:18px;align-items:stretch}
+.grid>div:first-child{
+ min-width:0;border:1px solid var(--line);border-radius:18px;padding:18px;
+ background:rgba(5,13,28,.44);
+}
+h2{font-size:1rem;letter-spacing:-.02em;margin-bottom:13px;color:#e9f3ff}
+#title{display:flex;align-items:center;gap:10px}
+#title:before{content:"";width:7px;height:22px;border-radius:9px;background:linear-gradient(#64dcff,#6688ff);box-shadow:0 0 15px rgba(85,169,255,.45)}
+.scroll{overflow-x:auto;border-radius:12px;scrollbar-color:#29466e #0a1428;scrollbar-width:thin}
+table{border-collapse:separate;border-spacing:5px;width:100%;min-width:820px}
+th{font-size:.72rem;color:#a6bad9;padding:9px 5px;font-weight:750;text-transform:uppercase;letter-spacing:.08em}
+td{vertical-align:top;width:18%}td.t{font-size:.7rem;font-weight:750;color:#8ea6c9;white-space:nowrap;width:auto;padding:5px 7px}
+.c{border-radius:10px;padding:8px 9px;font-size:.72rem;font-weight:700;border-left:3px solid #5baeff;position:relative;margin-bottom:5px;background:linear-gradient(135deg,rgba(36,87,147,.28),rgba(19,44,82,.55));color:#e7f4ff;box-shadow:inset 0 1px 0 rgba(255,255,255,.035)}
+.c small{display:block;font-weight:450;color:#a9bfdc;margin-top:4px;line-height:1.35}
+.c .b{float:right;font-size:.62rem;background:rgba(102,174,255,.15);color:#a9d8ff;border-radius:7px;padding:2px 6px;margin-left:4px}
+.c.free{background:rgba(120,155,203,.055);border:1px dashed rgba(132,170,225,.13);color:#627998;font-weight:450;min-height:38px;box-shadow:none}
+.c.lunch{background:rgba(147,133,255,.1);border:1px solid rgba(147,133,255,.13);color:#c5baff;text-align:center;font-weight:650}
+.c.bad{outline:2px solid var(--bad)}
+.c.chg{animation:fl 2.2s ease 2}
+@keyframes fl{50%{box-shadow:0 0 0 3px #63d9ff,0 0 25px rgba(86,224,242,.45)}}
+#stats{margin-top:14px!important;color:#9cb0ce!important;line-height:1.7}
+.chat{
+ display:flex;flex-direction:column;min-height:590px;max-height:820px;
+ padding:18px;border:1px solid rgba(94,171,255,.24);border-radius:18px;
+ background:radial-gradient(ellipse at 95% 0%,rgba(61,130,220,.17),transparent 42%),linear-gradient(155deg,rgba(14,28,55,.95),rgba(7,15,31,.94));
+ box-shadow:0 18px 50px rgba(0,0,0,.26),inset 0 1px 0 rgba(215,237,255,.06);
+}
+.chat h2{display:flex;align-items:center;gap:9px}
+.chat h2:before{content:"✦";color:#74dcff;text-shadow:0 0 15px #52bfff;font-size:1.15rem}
+.log{flex:1;overflow-y:auto;max-height:520px;display:flex;flex-direction:column;gap:10px;padding:7px 3px 14px;scrollbar-color:#29466e transparent;scrollbar-width:thin}
+.m{padding:11px 13px;border-radius:14px;font-size:.82rem;line-height:1.55;max-width:96%;border:1px solid var(--line)}
+.m.u{align-self:flex-end;background:linear-gradient(120deg,#2264ad,#2d8eb3);color:white;border-color:rgba(117,208,255,.25);border-bottom-right-radius:5px}
+.m.a{align-self:flex-start;background:rgba(90,127,183,.12);color:#d8e7fa;border-bottom-left-radius:5px}
+.m ul{margin:6px 0 0 18px}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 13px}
+.chip{background:rgba(91,145,213,.1);color:#bcd5f4;border:1px solid rgba(121,165,222,.16);font-size:.69rem;font-weight:600;padding:7px 10px;border-radius:999px;text-align:left;box-shadow:none}
+.chip:hover{background:rgba(78,155,225,.2);border-color:rgba(100,190,255,.4);box-shadow:none}
+.send{display:flex;gap:8px;align-items:center}
+.send input{flex:1;min-width:0;max-width:none;background:rgba(4,12,27,.8);border-color:rgba(126,169,226,.22)}
+.send button{padding:10px 13px;white-space:nowrap}
+.send #undo{padding:10px 12px}
+
+/* Three-step navigation: branch -> class/section -> timetable */
+.selection-shell{max-width:1120px;margin:18px auto 0;position:relative}
+.selection-head{text-align:center;margin:22px auto 30px;max-width:700px}
+.selection-kicker{color:#7ddcf5;font-size:.72rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;margin-bottom:12px}
+.selection-head h2{font-size:clamp(1.8rem,4vw,3rem);letter-spacing:-.055em;margin:0 0 12px}
+.selection-head p{color:#9bb0d0;font-size:.94rem;line-height:1.65}
+.stepper{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 auto 25px}
+.step{display:flex;align-items:center;gap:8px;color:#7188aa;font-size:.76rem;font-weight:700}
+.step b{display:grid;place-items:center;width:27px;height:27px;border-radius:50%;border:1px solid #29466e;background:#0a1730;color:#9db6d8}
+.step.active{color:#dff6ff}.step.active b{background:linear-gradient(130deg,#4d9fff,#58dce9);color:#061020;border-color:transparent;box-shadow:0 0 18px #459dff55}
+.step-line{width:35px;height:1px;background:#29466e}
+.pick-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:13px}
+.pick-card{position:relative;display:flex;align-items:center;gap:14px;text-align:left;width:100%;min-height:92px;padding:17px;border:1px solid rgba(117,165,226,.2);border-radius:17px;background:linear-gradient(145deg,rgba(21,43,78,.76),rgba(7,16,34,.9));color:#eaf4ff;box-shadow:inset 0 1px 0 #ffffff0b,0 12px 30px #0003}
+.pick-card:hover{border-color:#5dbcf5;box-shadow:0 0 0 1px #57b8ff44,0 15px 35px #0005;transform:translateY(-2px)}
+.pick-icon{width:43px;height:43px;flex:0 0 43px;border-radius:14px;display:grid;place-items:center;font-size:1.2rem;color:#9ce8ff;background:radial-gradient(circle at 30% 20%,#3476b6aa,#142b50);border:1px solid #78caff33}
+.pick-copy{min-width:0;flex:1}.pick-copy strong{display:block;font-size:.9rem;line-height:1.3}.pick-copy small{display:block;color:#91a8ca;font-size:.72rem;margin-top:5px;font-weight:500}
+.pick-arrow{color:#7fcfff;font-size:1.2rem}
+.nav-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 18px}
+.nav-back{background:rgba(103,144,202,.1);color:#c7d8f2;border-color:var(--line);box-shadow:none}
+.selected-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px;padding:11px 14px;border-radius:13px;background:rgba(62,139,206,.1);border:1px solid rgba(93,169,238,.19);color:#bad9f7;font-size:.8rem}
+.selected-banner strong{color:#e9f7ff}
+#appScreen[hidden],#branchScreen[hidden],#classScreen[hidden]{display:none!important}
+@media(max-width:600px){.selection-shell{margin-top:8px}.selection-head{margin:14px auto 22px}.pick-grid{grid-template-columns:1fr}.pick-card{min-height:78px}.step{font-size:.67rem}.step-line{width:18px}}
+
+@media(max-width:1100px){.grid{grid-template-columns:1fr}.chat{min-height:500px;max-height:none}.log{max-height:420px}}
+@media(max-width:620px){
+ body{padding:15px 10px 28px}.wrap{width:100%}header{align-items:flex-start;padding:4px 3px 18px}.brand{gap:10px}.brand-mark{width:42px;height:42px;border-radius:14px}.header-tag{display:none}
+ .card{padding:12px;border-radius:17px}.bar{gap:10px}.bar>div{flex:1;min-width:calc(50% - 10px)}.bar select{width:100%;max-width:none}.status{margin-left:0}
+ .grid>div:first-child,.chat{padding:12px;border-radius:15px}.chat{min-height:520px}.send{flex-wrap:wrap}.send input{flex-basis:100%}.send button{flex:1}
+ table{min-width:760px}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
+
+/* Dashboard visual language inspired by the supplied learning overview reference */
+body:has(#appScreen:not([hidden])){padding:18px 20px 24px;background:radial-gradient(ellipse at 50% 100%,#342052 0,transparent 48%),linear-gradient(135deg,#080813,#0b0718 58%,#080914)}
+body:has(#appScreen:not([hidden])):after{width:500px;height:500px;right:-130px;top:180px;background:radial-gradient(ellipse at center,transparent 0 22%,#05040b 24% 32%,transparent 34% 39%,rgba(108,51,193,.18) 40%,rgba(131,65,218,.8) 42%,rgba(78,80,202,.22) 46%,transparent 59%);opacity:.38}
+body:has(#appScreen:not([hidden]))>.wrap>header{display:none}
+.dashboard-shell{min-height:calc(100vh - 42px);display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;padding:12px;border-radius:30px;border:1px solid rgba(177,145,255,.25);background:linear-gradient(145deg,rgba(17,15,31,.98),rgba(7,7,17,.98));box-shadow:0 26px 90px #0008,inset 0 1px 0 #ffffff14;overflow:hidden}
+.dash-rail{display:flex;flex-direction:column;align-items:center;gap:20px;padding:14px 8px;border-radius:24px;background:linear-gradient(180deg,#171425,#0d0d19);border:1px solid #ffffff13}
+.rail-logo{width:44px;height:44px;border-radius:15px;display:grid;place-items:center;color:#e9d9ff;font-size:25px;background:radial-gradient(circle at 50%,#a76bff 0,#4d277c 42%,#151326 70%);box-shadow:0 0 25px #9b55ff55}
+.rail-tools{display:flex;flex-direction:column;gap:13px;margin-top:32px}
+.rail-btn{width:39px;height:39px;padding:0;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#29243d,#171624);color:#d9c7ff;border:1px solid #ffffff25;box-shadow:none;font-size:19px}
+.rail-btn.active,.rail-btn:hover{background:linear-gradient(145deg,#e2d4ff,#a982ef);color:#25143d;box-shadow:0 0 20px #9d66ff55}
+.rail-bottom{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:12px;color:#9e8bbd;font-size:.6rem;letter-spacing:.12em}
+.dash-main{min-width:0;display:flex;flex-direction:column;gap:15px}
+.dash-topbar{min-height:86px;display:flex;align-items:center;justify-content:space-between;gap:15px;padding:12px 20px;border-radius:23px;background:linear-gradient(120deg,#171523,#10101b);border:1px solid #ffffff13;box-shadow:inset 0 1px 0 #ffffff0b}
+.dash-eyebrow,.panel-kicker{display:block;color:#b99be9;font-size:.61rem;font-weight:800;letter-spacing:.16em;margin-bottom:5px}
+.dash-topbar h1{font-size:clamp(1.5rem,2.6vw,2.2rem);letter-spacing:-.05em}
+.dash-topbar p{color:#938ba8;font-size:.7rem;margin-top:3px}
+.dash-top-actions{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap}
+.dash-selected{display:flex;flex-direction:column;gap:3px;padding:8px 12px;border-left:1px solid #ffffff20}
+.dash-selected span,.dash-select label,#gBox label,#fBox label,#rBox label{font-size:.55rem;color:#9e90b9;letter-spacing:.12em;font-weight:800}
+.dash-selected strong{font-size:.9rem;color:#f0eaff}
+.dash-select{display:flex;flex-direction:column;gap:4px}
+.dash-top-actions select{padding:8px 10px;font-size:.72rem;max-width:170px;background:#171424;border-color:#ffffff20}
+.dash-top-actions button{padding:8px 11px;font-size:.68rem}
+.dash-top-actions .status{font-size:.62rem;padding:7px 9px;margin:0}
+.dashboard-grid{display:grid;grid-template-columns:minmax(300px,1.15fr) minmax(230px,.9fr) minmax(250px,.95fr);gap:14px;min-height:0;flex:1}
+.dash-panel,.metric-card,.progress-card,.recent-card,.welcome-card{border:1px solid #ffffff16;border-radius:24px;background:linear-gradient(145deg,rgba(26,23,43,.95),rgba(13,13,24,.97));box-shadow:inset 0 1px 0 #ffffff0a,0 12px 35px #0003}
+.timetable-panel{min-width:0;padding:17px 14px;overflow:hidden}
+.panel-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px}
+.panel-heading h2,.progress-card h2,.welcome-card h2{font-size:1rem;margin:0;color:#f2ecff}
+.panel-icon{width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:#8c5bc52a;color:#d8bdff}
+.timetable-panel .scroll{max-height:calc(100vh - 290px);overflow:auto}
+.timetable-panel table{min-width:690px;border-spacing:4px}
+.timetable-panel th{font-size:.61rem;color:#b5a9cb}
+.timetable-panel td.t{font-size:.61rem;color:#b2a5c7}
+.timetable-panel .c{border-radius:10px;padding:7px;font-size:.64rem;background:linear-gradient(140deg,#60368b55,#29203e);border-left:3px solid #b88aff;color:#f2eaff}
+.timetable-panel .c small{font-size:.58rem;color:#c5b8d9}
+.timetable-panel .c.lunch{background:#a67ad51a;color:#c7a9ff;border-color:#a77ce4}
+.dash-stats{padding:12px 6px 0;color:#a99cbd;font-size:.69rem;line-height:1.65}
+.dash-middle,.dash-right{display:flex;flex-direction:column;gap:14px;min-width:0}
+.metric-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.metric-card{padding:17px 15px;background:radial-gradient(ellipse at 0 0,#643b8c66,transparent 70%),linear-gradient(145deg,#231831,#11101c)}
+.metric-card span{display:block;color:#b9a4d6;font-size:.59rem;font-weight:800;letter-spacing:.1em}
+.metric-card strong{display:block;font-size:1.65rem;letter-spacing:-.05em;margin:8px 0 3px;color:#f5eaff}
+.metric-card small{font-size:.61rem;color:#a99bbd}
+.progress-card{padding:17px;background:radial-gradient(ellipse at 100% 0,#6c3c9b4d,transparent 65%),linear-gradient(145deg,#21172e,#10101c)}
+.progress-top{display:flex;align-items:center;justify-content:space-between}
+.progress-ring{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;border:5px solid #8d55c8;border-right-color:#e3d5ff;color:#e6d7ff;font-size:1.1rem;box-shadow:0 0 20px #9c59e633}
+.progress-card p{font-size:.69rem;color:#b4a6c9;margin:12px 0}
+.progress-track{height:7px;border-radius:99px;background:#ffffff18;overflow:hidden}
+.progress-track span{display:block;height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,#8d4ec4,#d7b4ff);transition:width .3s}
+.recent-card{padding:16px;flex:1}
+.highlight-list{display:flex;flex-direction:column;gap:8px}
+.highlight-item{padding:10px 11px;border-radius:13px;background:linear-gradient(120deg,#633a875c,#30213f);border:1px solid #ffffff12}
+.highlight-item strong{display:block;font-size:.7rem;color:#f0e6ff}
+.highlight-item small{display:block;font-size:.6rem;color:#c1b0d7;margin-top:4px;line-height:1.4}
+.welcome-card{padding:20px 19px;min-height:225px;position:relative;overflow:hidden;background:radial-gradient(ellipse at 90% 95%,#653b8e66,transparent 48%),linear-gradient(145deg,#21172d,#10101b)}
+.welcome-card h2{font-size:1.25rem;margin:10px 0 5px}
+.welcome-card p{font-size:.76rem;color:#c1b4d0}
+.welcome-orb{height:110px;display:grid;place-items:center}
+.welcome-orb span{width:82px;height:82px;border-radius:50%;display:grid;place-items:center;font-size:34px;color:#f2dfff;background:radial-gradient(circle at 32% 25%,#d9b5ff,#7436a6 42%,#20122f 72%);box-shadow:0 0 35px #a34cff66,inset -8px -10px 20px #090711}
+.welcome-foot{font-size:.6rem;color:#a997bc}
+.chat{min-height:380px;max-height:none;flex:1;padding:16px;border:1px solid #8f5dc33b;border-radius:24px;background:radial-gradient(ellipse at 50% 20%,#5b288b38,transparent 45%),linear-gradient(155deg,#1c172b,#0e0d19);box-shadow:inset 0 1px 0 #ffffff0b,0 15px 35px #0004}
+.chat h2{font-size:1rem;margin:0}
+.chat h2:before{display:none}
+.ai-status{font-size:.55rem;color:#9c8ab6;letter-spacing:.1em}
+.ai-status i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#65e4b5;box-shadow:0 0 8px #65e4b5;margin-right:5px}
+.ai-orb{height:88px;display:grid;place-items:center}
+.ai-orb span{width:68px;height:68px;border-radius:50%;display:grid;place-items:center;color:#ead6ff;font-size:26px;background:radial-gradient(circle at 32% 23%,#d5a6ff,#7424c6 38%,#160c29 70%);box-shadow:0 0 28px #a34aff77,inset -8px -10px 18px #090611}
+.log{min-height:70px;max-height:190px;gap:7px}
+.m{font-size:.69rem;padding:9px 11px;border-radius:12px}
+.m.a{background:#9e70ca20;color:#eee4fa;border-color:#ffffff12}
+.m.u{background:linear-gradient(120deg,#60368a,#814bb1)}
+.chips{gap:5px;margin:7px 0 9px}
+.chip{font-size:.58rem;padding:6px 8px;background:#ffffff0b;color:#d7c5ed;border-color:#ffffff17}
+.send{gap:6px}
+.send input{font-size:.68rem;padding:10px 11px;border-radius:99px;background:#0c0a17;border-color:#ffffff1b}
+.send button{padding:9px 12px;border-radius:99px;background:linear-gradient(120deg,#8a4bb9,#63318c);color:#fff;box-shadow:none}
+.send button.ghost{background:#ffffff10;color:#d9c5ef}
+@media(max-width:1200px){.dashboard-grid{grid-template-columns:minmax(300px,1.15fr) minmax(230px,.9fr)}.dash-right{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}.chat{min-height:340px}}
+@media(max-width:760px){body:has(#appScreen:not([hidden])){padding:7px}.dashboard-shell{grid-template-columns:48px minmax(0,1fr);gap:7px;padding:7px;border-radius:20px}.dash-rail{padding:9px 4px;border-radius:16px}.rail-logo{width:34px;height:34px}.rail-btn{width:32px;height:32px}.dash-topbar{align-items:flex-start;flex-direction:column;padding:13px;border-radius:16px}.dash-top-actions{justify-content:flex-start;width:100%}.dashboard-grid{grid-template-columns:minmax(0,1fr)}.dash-right{grid-column:auto;display:flex}.timetable-panel .scroll{max-height:520px}.dash-selected{padding-left:8px}.metric-card{padding:13px}.welcome-card{min-height:190px}.chat{min-height:360px}}
+
+
+/* Full-width timetable first; assistant is a separate section below the fold. */
+.dashboard-shell{min-height:calc(100vh - 42px);align-items:start;overflow:visible}
+.dash-main{min-width:0}
+.dashboard-grid{display:flex;flex-direction:column;gap:16px;min-height:0}
+.timetable-panel{width:100%;min-height:480px}
+.timetable-panel .scroll{max-height:none;overflow-x:auto;overflow-y:visible}
+.timetable-panel table{min-width:100%;table-layout:fixed}
+.timetable-panel td{min-width:0}
+.dash-middle{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+.metric-pair{grid-column:span 1}
+.progress-card,.recent-card{min-width:0}
+.dash-right{display:flex;flex-direction:column;width:100%;gap:14px}
+.welcome-card{min-height:150px;display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:20px}
+.welcome-card .panel-kicker,.welcome-card h2,.welcome-card p,.welcome-foot{grid-column:1}
+.welcome-card h2{margin:4px 0}
+.welcome-orb{grid-column:2;grid-row:1/5;width:110px;height:110px}
+.welcome-orb span{width:88px;height:88px}
+.chat{width:100%;min-height:520px;max-height:none;padding:22px}
+.chat .log{max-height:360px;min-height:140px}
+.ai-orb{height:105px}
+.ai-orb span{width:78px;height:78px}
+.chat .chips{margin-top:10px}
+.chat .send input{font-size:.82rem;padding:13px 16px}
+.chat .send button{min-width:44px;padding:12px 16px}
+@media(max-width:900px){
+ .dash-middle{grid-template-columns:1fr 1fr}
+ .recent-card{grid-column:1/-1}
+}
+@media(max-width:620px){
+ .dashboard-shell{overflow:visible}
+ .dash-middle{grid-template-columns:1fr}
+ .metric-pair{grid-column:auto}
+ .recent-card{grid-column:auto}
+ .timetable-panel{min-height:360px}
+ .timetable-panel table{min-width:720px}
+ .welcome-card{grid-template-columns:1fr auto}
+ .chat{min-height:500px;padding:15px}
+}
+
+
+.excel-upload-btn{background:linear-gradient(115deg,#a66ae0,#7042a5)!important;color:#fff!important;box-shadow:0 7px 22px #8d4dc844!important}
+.excel-import-box{padding:14px 15px;border-radius:17px;border:1px solid #a77cdb44;background:linear-gradient(120deg,#6e3d8d38,#22172f);margin:3px 0 10px}
+.excel-import-copy strong{display:block;color:#f2e6ff;font-size:.8rem}.excel-import-copy small{display:block;color:#bca9d0;font-size:.65rem;line-height:1.45;margin-top:4px}
+.excel-import-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}.excel-import-actions button{padding:9px 13px;border-radius:10px;font-size:.68rem;background:linear-gradient(120deg,#a96de0,#7141a3);color:white;box-shadow:none}.excel-import-actions a{font-size:.66rem;color:#d7b6ff;text-decoration:underline}
+.excel-import-status{font-size:.62rem;color:#b9a9c9;line-height:1.5;margin-top:9px}.excel-import-status.error{color:#ff9cae}.excel-import-status.success{color:#8be8c4}
+
+/* ---------- page navigation ---------- */
+.top-nav{display:flex;gap:6px;padding:5px;border-radius:999px;border:1px solid var(--line);background:rgba(13,22,43,.7)}
+.top-nav button{padding:8px 14px;border-radius:999px;font-size:.75rem;background:transparent;color:#bcd0ee;box-shadow:none}
+.top-nav button.active{background:linear-gradient(110deg,#73c9ff,#65e3eb);color:#04101f}
+#facultyScreen[hidden],#aiScreen[hidden]{display:none!important}
+body:has(#facultyScreen:not([hidden])),body:has(#aiScreen:not([hidden])){padding:18px 20px 24px;background:radial-gradient(ellipse at 50% 100%,#342052 0,transparent 48%),linear-gradient(135deg,#080813,#0b0718 58%,#080914)}
+body:has(#facultyScreen:not([hidden]))>.wrap>header,body:has(#aiScreen:not([hidden]))>.wrap>header{display:none}
+.rail-sep{width:24px;height:1px;background:#ffffff22;margin:2px auto}
+.rail-btn{position:relative}
+.rail-btn[data-tip]:hover:after{content:attr(data-tip);position:absolute;left:46px;top:50%;transform:translateY(-50%);white-space:nowrap;background:#1d1830;color:#eadcff;border:1px solid #ffffff22;padding:5px 9px;border-radius:8px;font-size:.66rem;font-weight:700;z-index:5;pointer-events:none}
+
+/* student page teaser */
+.studio-teaser{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:20px;border-radius:24px;border:1px solid #8f5dc33b;background:radial-gradient(ellipse at 90% 10%,#5b288b44,transparent 50%),linear-gradient(155deg,#1c172b,#0e0d19)}
+.studio-teaser h2{font-size:1rem;color:#f2ecff;margin:0 0 5px}.studio-teaser p{font-size:.74rem;color:#c1b4d0;line-height:1.55}
+.studio-teaser button,.fac-empty button{flex:none;background:linear-gradient(120deg,#a96de0,#7141a3);color:#fff;box-shadow:none;font-size:.75rem}
+
+/* ---------- AI studio ---------- */
+.ai-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+.ai-upload{padding:20px}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;min-height:170px;padding:22px;border:1.5px dashed #a77cdb66;border-radius:18px;background:#ffffff06;cursor:pointer;transition:.2s}
+.drop:hover,.drop.over{border-color:#c79cff;background:#9e70ca1c}
+.drop.has-file{border-style:solid;border-color:#65e4b588;background:#65e4b50d}
+.drop-icon{width:50px;height:50px;border-radius:15px;display:grid;place-items:center;font-size:1.4rem;color:#ead6ff;background:radial-gradient(circle at 30% 20%,#a76bff,#3b1f63);margin-bottom:4px}
+.drop strong{font-size:.86rem;color:#f2e6ff;word-break:break-all}.drop small{font-size:.68rem;color:#b5a4c9}
+.field-label{display:block;margin:16px 0 7px;font-size:.62rem;font-weight:800;letter-spacing:.12em;color:#b99be9;text-transform:uppercase}
+.field-label em{font-style:normal;color:#8f80a8;text-transform:none;letter-spacing:0;font-weight:600}
+textarea{width:100%;resize:vertical;min-height:90px;padding:11px 13px;border-radius:13px;border:1px solid #ffffff1f;background:#0c0a17;color:var(--ink);font:inherit;font-size:.78rem;line-height:1.5;outline:none}
+textarea:focus{border-color:#a77cdb;box-shadow:0 0 0 3px #a77cdb22}
+.toggle{display:flex;gap:10px;align-items:flex-start;margin:13px 0 4px;cursor:pointer}
+.toggle input{margin-top:3px;accent-color:#a96de0;width:16px;height:16px;flex:none}
+.toggle b{display:block;font-size:.76rem;color:#f0e6ff}.toggle small{display:block;font-size:.66rem;color:#a997bc;line-height:1.45;margin-top:2px}
+.toggle.off{opacity:.55;cursor:not-allowed}
+.ai-upload .excel-import-actions button{padding:11px 18px;font-size:.78rem;border-radius:12px}
+.ai-upload .excel-import-actions a{font-size:.72rem;color:#cfb5f5}
+.ai-upload .excel-import-status{font-size:.7rem}
+.excel-result{margin-top:14px;padding:14px;border-radius:15px;border:1px solid #65e4b544;background:#65e4b50a;font-size:.72rem;color:#d9cfe8;line-height:1.55}
+.excel-result h3{font-size:.85rem;color:#e9fff6;margin-bottom:6px}
+.excel-result ul{margin:6px 0 4px 18px}
+.excel-result .warn{color:#ffd29c}
+.excel-result .groups{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.excel-result .groups button{padding:6px 11px;font-size:.66rem;border-radius:99px;background:#ffffff12;color:#eadcff;border:1px solid #ffffff22;box-shadow:none}
+.excel-result details{margin-top:8px}.excel-result summary{cursor:pointer;color:#cfb5f5}
+.excel-result table{min-width:0;font-size:.64rem;border-spacing:2px;margin-top:6px}
+.excel-result th{font-size:.58rem;padding:4px;text-align:left}.excel-result td{width:auto;padding:3px 4px;color:#cbbede}
+.ai-pill{display:inline-flex;align-items:center;gap:8px;padding:8px 13px;border-radius:99px;border:1px solid #ffffff22;background:#ffffff0a;font-size:.7rem;color:#d9c9ef}
+.ai-pill i,.ai-status i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#8f80a8}
+.ai-pill.on i,.ai-status.on i{background:#65e4b5;box-shadow:0 0 8px #65e4b5}
+.ai-pill.off i,.ai-status.off i{background:#ff8fa5;box-shadow:0 0 8px #ff8fa5}
+.ai-context{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 11px;border-radius:13px;background:#ffffff08;border:1px solid #ffffff12;margin-bottom:8px}
+.ai-context label{font-size:.58rem;font-weight:800;letter-spacing:.12em;color:#9e90b9;text-transform:uppercase}
+.ai-context select{padding:6px 9px;font-size:.72rem;background:#171424;border-color:#ffffff20;max-width:170px}
+.ai-context button{margin-left:auto;padding:6px 11px;font-size:.66rem}
+#aiScreen .chat{min-height:600px}
+#aiScreen .chat .log{max-height:420px;min-height:220px}
+
+/* ---------- faculty portal ---------- */
+.dash-top-actions input[type=text]{padding:8px 11px;font-size:.74rem;background:#171424;border-color:#ffffff20;width:230px}
+.fac-empty{padding:26px}
+.fac-empty h2{font-size:1.3rem;color:#f2ecff;margin:4px 0 8px}
+.fac-empty p{font-size:.78rem;color:#bfb0d3;line-height:1.6;max-width:640px;margin-bottom:16px}
+.fac-empty input{width:100%;max-width:380px;background:#0c0a17;border-color:#ffffff1f;margin-bottom:14px}
+.fac-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;max-height:460px;overflow-y:auto;padding-right:4px}
+.fac-grid button{text-align:left;padding:10px 12px;border-radius:12px;background:#ffffff0a;color:#eadcff;border:1px solid #ffffff16;box-shadow:none;font-size:.72rem;font-weight:650}
+.fac-grid button small{display:block;color:#a997bc;font-weight:500;font-size:.62rem;margin-top:3px}
+.fac-grid button:hover{background:#9e70ca26;border-color:#b88aff66}
+#facBody{display:flex;flex-direction:column;gap:14px}
+.fac-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.fac-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.fac-free{display:flex;flex-direction:column;gap:7px;font-size:.66rem;color:#c9badc}
+.fac-free div{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.fac-free b{width:34px;color:#f0e6ff}
+.fac-free span{padding:3px 7px;border-radius:7px;background:#65e4b512;color:#a9efd2;border:1px solid #65e4b52a}
+.highlight-item.now{border-color:#65e4b5aa;box-shadow:0 0 0 1px #65e4b544}
+.highlight-item .tag{float:right;font-size:.55rem;padding:2px 7px;border-radius:99px;background:#65e4b522;color:#9ff0cf;font-weight:800;letter-spacing:.06em}
+.fac-actions{display:flex;gap:7px}.fac-actions button{padding:7px 11px;font-size:.66rem}
+.metric-card small.over{color:#ffb0bf}
+
+@media(max-width:1000px){.ai-grid{grid-template-columns:1fr}.fac-cards{grid-template-columns:1fr 1fr}.fac-metrics{grid-template-columns:1fr 1fr}}
+@media(max-width:620px){.top-nav button{padding:7px 10px;font-size:.68rem}header{flex-wrap:wrap}.fac-cards{grid-template-columns:1fr}.studio-teaser{flex-direction:column;align-items:flex-start}.dash-top-actions input[type=text]{width:100%}.dash-select{flex:1}.rail-btn[data-tip]:hover:after{display:none}}
+@media(max-width:760px){body:has(#facultyScreen:not([hidden])),body:has(#aiScreen:not([hidden])){padding:7px}}
+@media print{
+ body{background:#fff!important;padding:0!important;color:#000}
+ body:before,body:after,.dash-rail,.dash-top-actions,.fac-actions,.fac-cards,.fac-metrics,#facEmpty{display:none!important}
+ .dashboard-shell{display:block;border:0;background:none;box-shadow:none;padding:0}
+ .dash-topbar,.dash-panel{background:none!important;border:0!important;box-shadow:none!important;color:#000}
+ .dash-topbar h1,.panel-heading h2{color:#000}
+ .timetable-panel .c{background:#f3f3f3!important;color:#000;border-left-color:#555}
+ .timetable-panel .c small,.timetable-panel th,.timetable-panel td.t{color:#333}
+}
+
+/* ---------- first screens (branch + class): same purple look as the dashboard ---------- */
+body:has(#branchScreen:not([hidden])),body:has(#classScreen:not([hidden])){padding:18px 20px 24px;background:radial-gradient(ellipse at 50% 100%,#342052 0,transparent 48%),linear-gradient(135deg,#080813,#0b0718 58%,#080914)}
+body:has(#branchScreen:not([hidden])):before,body:has(#classScreen:not([hidden])):before{background-image:linear-gradient(rgba(177,145,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(177,145,255,.045) 1px,transparent 1px)}
+body:has(#branchScreen:not([hidden])):after,body:has(#classScreen:not([hidden])):after{width:500px;height:500px;right:-130px;top:180px;background:radial-gradient(ellipse at center,transparent 0 22%,#05040b 24% 32%,transparent 34% 39%,rgba(108,51,193,.18) 40%,rgba(131,65,218,.8) 42%,rgba(78,80,202,.22) 46%,transparent 59%);opacity:.38}
+header p{color:#938ba8}
+.brand-mark{color:#e9d9ff;background:radial-gradient(circle at 50%,#a76bff 0,#4d277c 42%,#151326 70%);box-shadow:0 0 25px #9b55ff55,inset 0 0 12px #c9a0ff44}
+.header-tag{border-color:#a77cdb55;background:#6e3d8d33;color:#d7b6ff}
+.top-nav{border-color:#ffffff16;background:linear-gradient(120deg,#171523,#10101b)}
+.top-nav button{color:#cdb8ee}
+.top-nav button.active{background:linear-gradient(120deg,#a96de0,#7141a3);color:#fff}
+.selection-kicker{color:#b99be9}
+.selection-head h2{color:#f2ecff}
+.selection-head p{color:#a99cbd}
+.step{color:#8f84a8}
+.step b{border-color:#ffffff25;background:#171424;color:#cdb8ee}
+.step.active{color:#f0eaff}
+.step.active b{background:linear-gradient(130deg,#a96de0,#7141a3);color:#fff;border-color:transparent;box-shadow:0 0 18px #9d66ff55}
+.step-line{background:#ffffff25}
+.pick-card{border:1px solid #ffffff16;background:linear-gradient(145deg,rgba(26,23,43,.95),rgba(13,13,24,.97));color:#f2ecff;box-shadow:inset 0 1px 0 #ffffff0a,0 12px 35px #0003}
+.pick-card:hover{border-color:#b88aff;box-shadow:0 0 0 1px #b88aff44,0 15px 35px #0005,0 0 28px #9d66ff22;filter:none}
+.pick-icon{color:#e6d4ff;background:radial-gradient(circle at 30% 20%,#8c5bc5aa,#2a1c42);border:1px solid #ffffff22}
+.pick-copy small{color:#a99bbd}
+.pick-arrow{color:#c9a8ff}
+.nav-back{background:#ffffff10;color:#d9c5ef;border-color:#ffffff1c}
+.nav-back:hover{background:#ffffff1a}
+</style>
+</head>
+<body>
+
+
+<div class="wrap">
+ <header>
+  <div class="brand">
+   <div class="brand-mark" aria-hidden="true">✦</div>
+   <div><h1>GCET AI Timetable Planner</h1><p>B.Tech First Year · Odd Semester 2026–27 · Galgotias College of Engineering &amp; Technology</p></div>
+  </div>
+  <nav class="top-nav" aria-label="Pages"><button type="button" class="active" data-go="student">Student</button><button type="button" data-go="faculty">Faculty portal</button><button type="button" data-go="ai">✦ AI Studio</button></nav>
+ </header>
+
+ <section id="branchScreen" class="selection-shell">
+  <div class="stepper"><div class="step active"><b>1</b> Branch</div><i class="step-line"></i><div class="step"><b>2</b> Class</div><i class="step-line"></i><div class="step"><b>3</b> Timetable</div></div>
+  <div class="selection-head"><div class="selection-kicker">GCET · STUDENT PORTAL</div><h2>Select your branch</h2><p>Choose your engineering branch to continue. You’ll select your section on the next screen, then your timetable and AI editing tools will open.</p></div>
+  <div id="branchChoices" class="pick-grid"></div>
+ </section>
+
+ <section id="classScreen" class="selection-shell" hidden>
+  <div class="stepper"><div class="step"><b>✓</b> Branch</div><i class="step-line"></i><div class="step active"><b>2</b> Class</div><i class="step-line"></i><div class="step"><b>3</b> Timetable</div></div>
+  <div class="nav-actions"><button id="backBranch" class="nav-back">← Change branch</button><span class="header-tag" id="chosenBranch"></span></div>
+  <div class="selection-head"><div class="selection-kicker">STEP 2 · SECTION SELECTION</div><h2>Select your class</h2><p>Choose your section or class group. The timetable will appear after you select it.</p></div>
+  <div id="classChoices" class="pick-grid"></div>
+ </section>
+
+ <section id="appScreen" hidden class="dashboard-shell">
+  <aside class="dash-rail" data-rail="student"></aside>
+  <div class="dash-main">
+   <div class="dash-topbar">
+    <div><div class="dash-eyebrow">STUDENT WORKSPACE</div><h1>Overview</h1><p>GCET · B.Tech First Year · Odd Semester 2026–27</p></div>
+    <div class="dash-top-actions">
+     <div class="dash-selected"><span>YOUR CLASS</span><strong id="activeClassName"></strong></div>
+     <div class="dash-select"><label for="view">Workspace</label><select id="view"><option value="grp">Class timetable</option><option value="fac">Faculty timetable</option><option value="room">Room timetable</option></select></div>
+     <div id="gBox" hidden><label for="gSel">Student group</label><select id="gSel"></select></div>
+     <div id="fBox" hidden><label for="fSel">Faculty member</label><select id="fSel"></select></div>
+     <div id="rBox" hidden><label for="rSel">Classroom</label><select id="rSel"></select></div>
+     <button id="reset" class="ghost">↻ Reset</button>
+     <span class="status" id="status"></span>
+    </div>
+   </div>
+   <div class="dashboard-grid">
+    <section class="dash-panel timetable-panel">
+     <div class="panel-heading"><div><span class="panel-kicker">YOUR WEEK</span><h2 id="title">Timetable overview</h2></div><span class="panel-icon">▦</span></div>
+     <div class="scroll"><div id="tt"></div></div>
+     <div id="stats" class="dash-stats"></div>
+    </section>
+    <section class="dash-middle">
+     <div class="metric-pair">
+      <article class="metric-card"><span>WEEKLY CLASSES</span><strong id="metricClasses">—</strong><small>Scheduled teaching periods</small></article>
+      <article class="metric-card"><span>SUBJECTS</span><strong id="metricSubjects">—</strong><small>Distinct subjects in this view</small></article>
+     </div>
+     <article class="progress-card">
+      <div class="progress-top"><div><span class="panel-kicker">TIMETABLE HEALTH</span><h2>Schedule overview</h2></div><span class="progress-ring" id="healthRing">✓</span></div>
+      <p id="healthText">Checking schedule conflicts…</p>
+      <div class="progress-track"><span id="healthBar"></span></div>
+     </article>
+     <article class="recent-card">
+      <div class="panel-heading"><div><span class="panel-kicker">QUICK VIEW</span><h2>Class highlights</h2></div><span class="panel-icon">✧</span></div>
+      <div id="highlights" class="highlight-list"></div>
+     </article>
+    </section>
+    <section class="dash-right">
+     <article class="welcome-card">
+      <span class="panel-kicker">YOUR CAMPUS COMPANION</span><h2>Hi, GCET student!</h2><p>Here is your class timetable for the week.</p>
+      <div class="welcome-orb" aria-hidden="true"><span>✦</span></div>
+      <div class="welcome-foot">Your timetable, classes and AI planner in one place.</div>
+     </article>
+     <article class="studio-teaser">
+       <div><span class="panel-kicker">AI STUDIO</span><h2>Change this timetable with AI</h2><p>Upload an Excel sheet to generate a new timetable, or type requests like <i>swap Monday 9:00 with Tuesday 9:00</i>.</p></div>
+       <button type="button" data-go="ai">Open AI Studio →</button>
+      </article>
+    </section>
+   </div>
+  </div>
+ </section>
+
+ <section id="facultyScreen" hidden class="dashboard-shell">
+  <aside class="dash-rail" data-rail="faculty"></aside>
+  <div class="dash-main">
+   <div class="dash-topbar">
+    <div><div class="dash-eyebrow">FACULTY ACCESS</div><h1>Faculty portal</h1><p>Your teaching timetable, today's classes, free periods and work hours</p></div>
+    <div class="dash-top-actions">
+     <div class="dash-select"><label for="facPick">Your name</label><input type="text" id="facPick" list="facList" placeholder="Type your name…" autocomplete="off"><datalist id="facList"></datalist></div>
+     <button type="button" id="facOpen">Open my timetable</button>
+     <button type="button" class="ghost" id="facSwitch" hidden>Switch faculty</button>
+    </div>
+   </div>
+   <div id="facEmpty" class="dash-panel fac-empty">
+    <span class="panel-kicker">SIGN IN</span><h2>Find your timetable</h2>
+    <p>Type your name above, or search the list below. Your timetable is built live from the current college timetable, including any changes made in AI Studio.</p>
+    <input type="text" id="facSearch" placeholder="Search faculty…" autocomplete="off" aria-label="Search faculty">
+    <div id="facGrid" class="fac-grid"></div>
+   </div>
+   <div id="facBody" hidden>
+    <div class="fac-metrics">
+     <article class="metric-card"><span>PERIODS / WEEK</span><strong id="facPeriods">—</strong><small>One period = 50 minutes</small></article>
+     <article class="metric-card"><span>HOURS / WEEK</span><strong id="facHours">—</strong><small id="facHoursNote">Teaching hours</small></article>
+     <article class="metric-card"><span>CLASS GROUPS</span><strong id="facGroups">—</strong><small>Groups you teach</small></article>
+     <article class="metric-card"><span>SUBJECTS</span><strong id="facSubjCount">—</strong><small>Distinct subjects</small></article>
+    </div>
+    <div class="fac-cards">
+     <article class="recent-card"><div class="panel-heading"><div><span class="panel-kicker" id="facTodayKicker">TODAY</span><h2>Your classes</h2></div><span class="panel-icon">◷</span></div><div id="facToday" class="highlight-list"></div></article>
+     <article class="recent-card"><div class="panel-heading"><div><span class="panel-kicker">THIS WEEK</span><h2>Free periods</h2></div><span class="panel-icon">◌</span></div><div id="facFree" class="fac-free"></div></article>
+     <article class="recent-card"><div class="panel-heading"><div><span class="panel-kicker">TEACHING LOAD</span><h2>Subjects &amp; groups</h2></div><span class="panel-icon">✧</span></div><div id="facSubjects" class="highlight-list"></div></article>
+    </div>
+    <section class="dash-panel timetable-panel fac-tt-panel">
+     <div class="panel-heading"><div><span class="panel-kicker">YOUR WEEK</span><h2 id="facTitle">Weekly timetable</h2></div>
+      <div class="fac-actions"><button type="button" class="ghost" id="facCsv">⬇ Download CSV</button><button type="button" class="ghost" id="facPrint">⎙ Print</button></div></div>
+     <div class="scroll"><div id="facTT"></div></div>
+    </section>
+   </div>
+  </div>
+ </section>
+
+ <section id="aiScreen" hidden class="dashboard-shell">
+  <aside class="dash-rail" data-rail="ai"></aside>
+  <div class="dash-main">
+   <div class="dash-topbar">
+    <div><div class="dash-eyebrow">AI STUDIO</div><h1>AI timetable studio</h1><p>Upload a sheet to generate a timetable, then ask the AI to adjust it</p></div>
+    <div class="dash-top-actions"><span class="ai-pill" id="aiPill"><i></i><b id="aiPillText">Checking AI…</b></span></div>
+   </div>
+   <div class="ai-grid">
+    <section class="dash-panel ai-upload">
+     <div class="panel-heading"><div><span class="panel-kicker">UPLOAD</span><h2>Generate a timetable from Excel</h2></div><span class="panel-icon">⇪</span></div>
+     <label class="drop" id="dropZone" for="excelFile">
+      <span class="drop-icon">▤</span>
+      <strong id="dropTitle">Drop your Excel or CSV file here</strong>
+      <small id="dropSub">or click to choose · .xlsx, .xls or .csv · up to 7 MB</small>
+      <input type="file" id="excelFile" accept=".xlsx,.xls,.csv" hidden>
+     </label>
+     <label class="field-label" for="excelNote">Instructions for the AI <em>(optional)</em></label>
+     <textarea id="excelNote" rows="4" maxlength="1500" placeholder="e.g. Keep Friday afternoon free for CS-A. Dr. Anita Alaria is not available on Wednesday. Put labs after lunch."></textarea>
+     <label class="toggle"><input type="checkbox" id="excelUseAI" checked><span><b>Let AI read my sheet</b><small>Works with any column layout, or an existing timetable grid. Off = the sheet must use the template headings.</small></span></label>
+     <div class="excel-import-actions"><button type="button" id="excelImportAction" disabled>✦ Generate timetable</button><a href="/timetable-template.xlsx" download>Download template</a></div>
+     <div id="excelImportStatus" class="excel-import-status" aria-live="polite">The current timetable stays unchanged until a full timetable is generated.</div>
+     <div id="excelResult" class="excel-result" hidden></div>
+    </section>
+    <section class="chat" aria-label="AI timetable assistant">
+      <div class="panel-heading"><div><span class="panel-kicker">PROMPT</span><h2>Ask the AI</h2></div><span class="ai-status" id="chatStatus"><i></i> CHECKING</span></div>
+      <div class="ai-context"><label for="aiGroup">Working on class</label><select id="aiGroup"></select><button type="button" class="ghost" id="aiOpenTT">View timetable →</button></div>
+      <div class="log" id="log" aria-live="polite"></div>
+      <div class="chips" id="chips"></div>
+      <div class="send">
+       <input type="text" id="msg" placeholder="Ask me about your timetable…" autocomplete="off" aria-label="Message the AI planner">
+       <button id="go" aria-label="Send message">➤</button><button id="undo" class="ghost" title="Undo last timetable change" aria-label="Undo">↶</button>
+      </div>
+     </section>
+   </div>
+  </div>
+ </section>
+</div>
+<script>
+
+const DATA={"g":{"AI & ML":[[[["AEE101A","L",["Dr. Smruti Ranjan Jagadeb"],"D-312",""]],[["AAI101","L",["Ms Shivani"],"D-312",""]],[["ACS101Lab","P",["Mr. Manjeet(AI)","Mr. Palkesh Bhati (AIML)"],"D-217A",""]],[["ACS101Lab","P",["Mr. Manjeet(AI)","Mr. Palkesh Bhati (AIML)"],"D-217A",""]],[["LUNCH","X",[],"",""]],[["AAS103D","L",["Dr. Anita Alaria"],"D-312",""]],[["AAS103D","L",["Dr. Anita Alaria"],"D-312",""]],[["AAS101E","L",["Dr. Gaurav Singh"],"D-312",""]],[],[]],[[["ACE151E","P",["Dr. Debayan Mandal","Mrs. Rashmi Maheshwari"],"D-317","1"],["AAS153","P",["Mr. Sunny Kumar (Eng)","Dr. Shashi Sikriwal"],"D-118","2"]],[["ACE151E","P",["Dr. Debayan Mandal","Mrs. Rashmi Maheshwari"],"D-317","1"],["AAS153","P",["Mr. Sunny Kumar (Eng)","Dr. Shashi Sikriwal"],"D-118","2"]],[["ACE151E","P",["Dr. Debayan Mandal","Mrs. Rashmi Maheshwari"],"D-317","1"]],[["LUNCH","X",[],"",""]],[["ACS101","L",["Mr. Manjeet(AI)"],"D-309",""]],[["AAS103D","L",["Dr. Anita Alaria"],"D-312",""]],[["AAS101E","L",["Dr. Gaurav Singh"],"D-312",""]],[["AAI101","L",["Ms Shivani"],"D-312",""]],[["AEE101A","L",["Dr. Smruti Ranjan Jagadeb"],"D-312",""]],[]],[[["AAS101E","L",["Dr. Gaurav Singh"],"D-312",""]],[["AEE101A","L",["Dr. Smruti Ranjan Jagadeb"],"D-312",""]],[["AEE151A","P",["Dr. Smruti Ranjan Jagadeb","Mr. Manish Srivastava"],"B-109","1"],["AAS151","P",["Dr. Aman Preet","Dr. Bidyut Mallick"],"D-303","2"]],[["AEE151A","P",["Dr. Smruti Ranjan Jagadeb","Mr. Manish Srivastava"],"B-109","1"],["AAS151","P",["Dr. Aman Preet","Dr. Bidyut Mallick"],"D-303","2"]],[["LUNCH","X",[],"",""]],[["AAI101","L",["Ms Shivani"],"D-312",""]],[],[["AAS103D","L",["Dr. Anita Alaria"],"D-312",""]],[["AAS104","L",["Ms. Sheetal Mahajan"],"D-312",""]],[]],[[["AAS103D","L",["Dr. Anita Alaria"],"D-309",""]],[["AAS104","L",["Ms. Sheetal Mahajan"],"D-309",""]],[["AAI101","L",["Ms Shivani"],"D-309",""]],[["AAS101E","L",["Dr. Gaurav Singh"],"D-309",""]],[["AAS101E","L",["Dr. Gaurav Singh"],"D-309",""]],[["LUNCH","X",[],"",""]],[["AEE101A","L",["Dr. Smruti Ranjan Jagadeb"],"D-310",""]],[["AAS153","P",["Ms. Sheetal Mahajan","Dr. Shashi Sikriwal"],"D-117","1"],["ACE151E","P",["Dr. Ashok Kumar Singh","Mr. Nagesh Kumar Srivastava"],"D-317","2"]],[["AAS153","P",["Ms. Sheetal Mahajan","Dr. Shashi Sikriwal"],"D-117","1"],["ACE151E","P",["Dr. Ashok Kumar Singh","Mr. Nagesh Kumar Srivastava"],"D-317","2"]],[["ACE151E","P",["Dr. Ashok Kumar Singh","Mr. Nagesh Kumar Srivastava"],"D-317","2"]]],[[["AAS103D","L",["Dr. Anita Alaria"],"D-312",""]],[["AAI101","L",["Ms Shivani"],"D-312",""]],[["AAS104","L",["Ms. Sheetal Mahajan"],"D-312",""]],[["AAS101E","L",["Dr. Gaurav Singh"],"D-312",""]],[["LUNCH","X",[],"",""]],[["AAS151","P",["Dr. Gaurav Singh","Dr. Pankaj Pathania"],"D-304","1"],["AEE151A","P",["Dr. Smruti Ranjan Jagadeb","Mr. Vinod Kumar"],"B-107","2"]],[["AAS151","P",["Dr. Gaurav Singh","Dr. Pankaj Pathania"],"D-304","1"],["AEE151A","P",["Dr. Smruti Ranjan Jagadeb","Mr. Vinod Kumar"],"B-107","2"]],[["ACS101","L",["Mr. Manjeet(AI)"],"D-312",""]],[["AEE101A","L",["Dr. Smruti Ranjan Jagadeb"],"D-312",""]],[]]],"CE":[[[["AAI101","L",["Dr. Rabel Gaharoy"],"D-402",""]],[["AEE101B","L",["Mr. Nitesh Kr Singh"],"D-402",""]],[["AAS101A","L",["Dr. Rajeev Kr Mishra"],"D-402",""]],[["AAS101A","L",["Dr. Rajeev Kr Mishra"],"D-402",""]],[["LUNCH","X",[],"",""]],[["AAS103A","L",["Dr. Padam Singh"],"D-401",""]],[["AAS104","L",["Dr. Vinod Pal"],"D-401",""]],[["AAS151","P",["Dr. Rajeev Kr Mishra","Dr. Pankaj Verma"],"D-304","1"],["AEE151B","P",["Mr. Nitesh Kr Singh","Mr. Kanhaiya Kumar"],"B-109","2"]],[["AAS151","P",["Dr. Rajeev Kr Mishra","Dr. Pankaj Verma"],"D-304","1"],["AEE151B","P",["Mr. Nitesh Kr Singh","Mr. Kanhaiya Kumar"],"B-109","2"]],[]],[[["AAS104","L",["Dr. Vinod Pal"],"D-402",""]],[["AAS103A","L",["Dr. Padam Singh"],"D-402",""]],[["AAS101A","L",["Dr. Rajeev Kr Mishra"],"D-402",""]],[["AEE101B","L",["Mr. Nitesh Kr Singh"],"D-402",""]],[["AAS103A","L",["Dr. Padam Singh"],"D-402",""]],[["LUNCH","X",[],"",""]],[["AEE151B","P",["Mr. Nitesh Kr Singh","Mr. Ravindra Kr Yadav"],"B-107","1"],["AAS151","P",["Dr. Rajeev Kr Mishra","Dr. Rajendra Prasad"],"D-303","2"]],[["AEE151B","P",["Mr. Nitesh Kr Singh","Mr. Ravindra Kr Yadav"],"B-107","1"],["AAS151","P",["Dr. Rajeev Kr Mishra","Dr. Rajendra Prasad"],"D-303","2"]],[["AAI101","L",["Dr. Rabel Gaharoy"],"D-403",""]],[]],[[["ACS101Lab","P",["Mr. Palkesh Bhati (AIML)","Ms. Jyoti Kumari(AIML)"],"D-217A",""]],[["ACS101Lab","P",["Mr. Palkesh Bhati (AIML)","Ms. Jyoti Kumari(AIML)"],"D-217A",""]],[["AAS103A","L",["Dr. Padam Singh"],"D-401",""]],[["ACS101","L",["Mr. Palkesh Bhati (AIML)"],"D-401",""]],[["AAI101","L",["Dr. Rabel Gaharoy"],"D-401",""]],[["LUNCH","X",[],"",""]],[],[["AEE101B","L",["Mr. Nitesh Kr Singh"],"D-403",""]],[["AAS101A","L",["Dr. Rajeev Kr Mishra"],"D-403",""]],[]],[[["AEE101B","L",["Mr. Nitesh Kr Singh"],"D-402",""]],[["AAS101A","L",["Dr. Rajeev Kr Mishra"],"D-402",""]],[["AAI101","L",["Dr. Rabel Gaharoy"],"D-402",""]],[["ACS101","L",["Mr. Palkesh Bhati (AIML)"],"D-402",""]],[["LUNCH","X",[],"",""]],[["AAS103A","L",["Dr. Padam Singh"],"D-402",""]],[["AAS104","L",["Dr. Vinod Pal"],"D-402",""]],[["ACE151A","P",["Dr. Debayan Mandal","Mr. Amit Kumar Richhariya"],"D-316","1"],["AAS153","P",["Dr. Vinod Pal","Ms. Pinky Adhikari"],"D-118","2"]],[["ACE151A","P",["Dr. Debayan Mandal","Mr. Amit Kumar Richhariya"],"D-316","1"],["AAS153","P",["Dr. Vinod Pal","Ms. Pinky Adhikari"],"D-118","2"]],[["ACE151A","P",["Dr. Debayan Mandal","Mr. Amit Kumar Richhariya"],"D-316","1"]]],[[["AAS153","P",["Dr. Vinod Pal","Dr. Saru Sachdeva"],"D-118","1"],["ACE151A","P",["Dr. Brijesh Verma","Md Ozair Arshad"],"D-316","2"]],[["AAS153","P",["Dr. Vinod Pal","Dr. Saru Sachdeva"],"D-118","1"],["ACE151A","P",["Dr. Brijesh Verma","Md Ozair Arshad"],"D-316","2"]],[["ACE151A","P",["Dr. Brijesh Verma","Md Ozair Arshad"],"D-316","2"]],[["AAI101","L",["Dr. Rabel Gaharoy"],"D-401",""]],[["LUNCH","X",[],"",""]],[["AAS103A","L",["Dr. Padam Singh"],"D-401",""]],[["AAS101A","L",["Dr. Rajeev Kr Mishra"],"D-401",""]],[["AEE101B","L",["Mr. Nitesh Kr Singh"],"D-401",""]],[],[]]],"CS AI & ML-A":[[[["AAS104","L",["Ms. Sheetal Mahajan"],"D-309",""]],[["AAS101E","L",["Dr. Rajendra Prasad"],"D-309",""]],[["AAI101","L",["Mr. Kundan(AI)"],"D-309",""]],[["AAS101E","L",["Dr. Rajendra Prasad"],"D-309",""]],[["AEE101A","L",["Mr. Chandan Kumar"],"D-309",""]],[["LUNCH","X",[],"",""]],[["ACS101Lab","P",["Mr. Prem Narayan(DS)","Ms Shivani"],"D-217A",""]],[["ACS101Lab","P",["Mr. Prem Narayan(DS)","Ms Shivani"],"D-217A",""]],[["AAS103D","L",["Dr. R K Pandey"],"D-310",""]],[]],[[["ACE151E","P",["Mr. Raj Kumar","Dr. Vivek Singh"],"D-316","1"],["AAS153","P",["Ms. Sheetal Mahajan","Mr. Vishlesh Singh"],"D-117","2"]],[["ACE151E","P",["Mr. Raj Kumar","Dr. Vivek Singh"],"D-316","1"],["AAS153","P",["Ms. Sheetal Mahajan","Mr. Vishlesh Singh"],"D-117","2"]],[["ACE151E","P",["Mr. Raj Kumar","Dr. Vivek Singh"],"D-316","1"]],[["LUNCH","X",[],"",""]],[["AAI101","L",["Mr. Kundan(AI)"],"D-310",""]],[["AAS103D","L",["Dr. R K Pandey"],"D-310",""]],[["ACS101","L",["Mr. Prem Narayan(DS)"],"D-309",""]],[["AEE101A","L",["Mr. Chandan Kumar"],"D-309",""]],[["AAS101E","L",["Dr. Rajendra Prasad"],"D-309",""]],[]],[[["AEE101A","L",["Mr. Chandan Kumar"],"D-309",""]],[["AAI101","L",["Mr. Kundan(AI)"],"D-309",""]],[["AAS104","L",["Ms. Sheetal Mahajan"],"D-309",""]],[["LUNCH","X",[],"",""]],[["AAS153","P",["Ms. Sheetal Mahajan","Dr. M.S.Sharma"],"D-117","1"],["ACE151E","P",["Mr. Raj Kumar","Dr. Najeeb Ullah Khan"],"D-317","2"]],[["AAS153","P",["Ms. Sheetal Mahajan","Dr. M.S.Sharma"],"D-117","1"],["ACE151E","P",["Mr. Raj Kumar","Dr. Najeeb Ullah Khan"],"D-317","2"]],[["ACE151E","P",["Mr. Raj Kumar","Dr. Najeeb Ullah Khan"],"D-317","2"]],[["AAS103D","L",["Dr. R K Pandey"],"D-309",""]],[["AAS101E","L",["Dr. Rajendra Prasad"],"D-309",""]],[]],[[],[["AAS101E","L",["Dr. Rajendra Prasad"],"D-310",""]],[["AEE151A","P",["Mr. Chandan Kumar","Mr. Nitesh Kr Singh"],"B-109","1"],["AAS151","P",["Dr. Rajendra Prasad","Dr. Aman Preet"],"D-303","2"]],[["AEE151A","P",["Mr. Chandan Kumar","Mr. Nitesh Kr Singh"],"B-109","1"],["AAS151","P",["Dr. Rajendra Prasad","Dr. Aman Preet"],"D-303","2"]],[["LUNCH","X",[],"",""]],[["AAS103D","L",["Dr. R K Pandey"],"D-309",""]],[["AAI101","L",["Mr. Kundan(AI)"],"D-309",""]],[["AAS103D","L",["Dr. R K Pandey"],"D-309",""]],[["AEE101A","L",["Mr. Chandan Kumar"],"D-309",""]],[]],[[["AAS104","L",["Ms. Sheetal Mahajan"],"D-309",""]],[["AEE101A","L",["Mr. Chandan Kumar"],"D-309",""]],[["AAS101E","L",["Dr. Rajendra Prasad"],"D-309",""]],[["LUNCH","X",[],"",""]],[["AAI101","L",["Mr. Kundan(AI)"],"D-309",""]],[["ACS101","L",["Mr. Prem Narayan(DS)"],"D-309",""]],[["AAS103D","L",["Dr. R K Pandey"],"D-309",""]],[["AAS151","P",["Dr. Rajendra Prasad","Dr. Aman Preet"],"D-304","1"],["AEE151A","P",["Mr. Chandan Kumar","Dr. Gauri Katiyar"],"B-109","2"]],[["AAS151","P",["Dr. Rajendra Prasad","Dr. Aman Preet"],"D-304","1"],["AEE151A","P",["Mr. Chandan Kumar","Dr. Gauri Katiyar"],"B-109","2"]],[]]],"CS AI & ML-B":[[[["AAS101E","L",["Dr. Pankaj Pathania"],"D-310",""]],[["AAI101","L",["Mr. Rohit Kumar (AIML)"],"D-310",""]],[["AEE101A","L",["Mr. Kanhaiya Kumar"],"D-310",""]],[["LUNCH","X",[],"",""]],[["AAS153","P",["Dr. Shashi Sikriwal","Ms. Ayushi Saini"],"D-117","1"],["ACE151E","P",["Mr. Nausad Khan","Dr. Ashok Kumar Singh"],"D-317","2"]],[["AAS153","P",["Dr. Shashi Sikriwal","Ms. Ayushi Saini"],"D-117","1"],["ACE151E","P",["Mr. Nausad Khan","Dr. Ashok Kumar Singh"],"D-317","2"]],[["ACE151E","P",["Mr. Nausad Khan","Dr. Ashok Kumar Singh"],"D-317","2"]],[],[["AAS103D","L",["Dr. Pratap Kumar"],"D-312",""]],[]],[[["AEE101A","L",["Mr. Kanhaiya Kumar"],"D-312",""]],[["AAS104","L",["Dr. Shyam Sunder"],"D-312",""]],[["AAS103D","L",["Dr. Pratap Kumar"],"D-312",""]],[["LUNCH","X",[],"",""]],[["AAS151","P",["Dr. Pankaj Pathania","Dr. Aman Preet"],"D-303","1"],["AEE151A","P",["Mr. Kanhaiya Kumar","Dr. Sunil K Chaudhary"],"B-107","2"]],[["AAS151","P",["Dr. Pankaj Pathania","Dr. Aman Preet"],"D-303","1"],["AEE151A","P",["Mr. Kanhaiya Kumar","Dr. Sunil K Chaudhary"],"B-107","2"]],[["AAS101E","L",["Dr. Pankaj Pathania"],"D-310",""]],[["AAI101","L",["Mr. Rohit Kumar (AIML)"],"D-310",""]],[["AAS101E","L",["Dr. Pankaj Pathania"],"D-310",""]],[]],[[["AAS101E","L",["Dr. Pankaj Pathania"],"D-310",""]],[["AAS103D","L",["Dr. Pratap Kumar"],"D-310",""]],[["ACS101","L",["Dr. Rabel Gaharoy"],"D-310",""]],[["AEE101A","L",["Mr. Kanhaiya Kumar"],"D-310",""]],[["AAI101","L",["Mr. Rohit Kumar (AIML)"],"D-310",""]],[["LUNCH","X",[],"",""]],[["AAS104","L",["Dr. Shyam Sunder"],"D-312",""]],[["AEE151A","P",["Mr. Kanhaiya Kumar","Dr. V S Gupta"],"B-107","1"],["AAS151","P",["Dr. Pankaj Pathania","Dr. Aman Preet"],"D-303","2"]],[["AEE151A","P",["Mr. Kanhaiya Kumar","Dr. V S Gupta"],"B-107","1"],["AAS151","P",["Dr. Pankaj Pathania","Dr. Aman Preet"],"D-303","2"]],[]],[[["AEE101A","L",["Mr. Kanhaiya Kumar"],"D-312",""]],[["AAS103D","L",["Dr. Pratap Kumar"],"D-312",""]],[["AAI101","L",["Mr. Rohit Kumar (AIML)"],"D-312",""]],[["AAS101E","L",["Dr. Pankaj Pathania"],"D-312",""]],[["ACS101","L",["Dr. Rabel Gaharoy"],"D-312",""]],[["LUNCH","X",[],"",""]],[["ACS101Lab","P",["Dr. Rabel Gaharoy","Mr. Manjeet(AI)"],"D-217A",""]],[["ACS101Lab","P",["Dr. Rabel Gaharoy","Mr. Manjeet(AI)"],"D-217A",""]],[],[]],[[["AAI101","L",["Mr. Rohit Kumar (AIML)"],"D-310",""]],[["AAS103D","L",["Dr. Pratap Kumar"],"D-310",""]],[["AAS101E","L",["Dr. Pankaj Pathania"],"D-310",""]],[["LUNCH","X",[],"",""]],[["AAS104","L",["Dr. Shyam Sunder"],"D-312",""]],[["AEE101A","L",["Mr. Kanhaiya Kumar"],"D-312",""]],[["AAS103D","L",["Dr. Pratap Kumar"],"D-312",""]],[["ACE151E","P",["Dr. Ashok Kumar Singh","Dr. Debayan Mandal"],"D-317","1"],["AAS153","P",["Dr. Vinod Pal","Dr. Saru Sachdeva"],"D-118","2"]],[["ACE151E","P",["Dr. Ashok Kumar Singh","Dr. Debayan Mandal"],"D-317","1"],["AAS153","P",["Dr. Vinod Pal","Dr. Saru Sachdeva"],"D-118","2"]],[["ACE151E","P",["Dr. Ashok Kumar Singh","Dr. Debayan Mandal"],"D-317","1"]]]],"CS AI & ML-C":[[[["AAS151","P",["Dr. Aman Preet","Dr. Gaurav Singh"],"D-304","1"],["AEE151A","P",["Mr. Ravindra Kr Yadav","Mr. Chandan Kumar"],"B-107","2"]],[["AAS151","P",["Dr. Aman Preet","Dr. Gaurav Singh"],"D-304","1"],["AEE151A","P",["Mr. Ravindra Kr Yadav","Mr. Chandan Kumar"],"B-107","2"]],[],[["LUNCH","X",[],"",""]],[["AAS103D","L",["Dr. Richa Agarwal"],"D-310",""]],[["AEE101A","L",["Mr. Ravindra Kr Yadav"],"D-310",""]],[["AAS101E","L",["Ms. Pratiksha Bhatia"],"D-310",""]],[["AAI101","L",["Mr. Ujjal Chanda(DS)"],"D-310",""]],[["ACS101Lab","P",["Mr. Rohit Kumar (AIML)","Mr. Mriganka Das (DS)"],"D-217A",""]],[["ACS101Lab","P",["Mr. Rohit Kumar (AIML)","Mr. Mriganka Das (DS)"],"D-217A",""]]],[[["AAI101","L",["Mr. Ujjal Chanda(DS)"],"D-308",""]],[["AEE101A","L",["Mr. Ravindra Kr Yadav"],"D-308",""]],[["AAS101E","L",["Ms. Pratiksha Bhatia"],"D-308",""]],[["AAS103D","L",["Dr. Richa Agarwal"],"D-308",""]],[["LUNCH","X",[],"",""]],[["AAS104","L",["Dr. Shashi Sikriwal"],"D-309",""]],[["AAS103D","L",["Dr. Richa Agarwal"],"D-308",""]],[["AAS101E","L",["Ms. Pratiksha Bhatia"],"D-210",""]],[],[]],[[["AAS153","P",["Ms. Neha Verma","Dr. Vinod Pal"],"D-118","1"],["ACE151E","P",["Dr. Akhileshwar Nirala","Mr. Nagesh Kumar Srivastava"],"D-317","2"]],[["AAS153","P",["Ms. Neha Verma","Dr. Vinod Pal"],"D-118","1"],["ACE151E","P",["Dr. Akhileshwar Nirala","Mr. Nagesh Kumar Srivastava"],"D-317","2"]],[["ACE151E","P",["Dr. Akhileshwar Nirala","Mr. Nagesh Kumar Srivastava"],"D-317","2"]],[["ACS101","L",["Mr. Rohit Kumar (AIML)"],"D-309",""]],[["LUNCH","X",[],"",""]],[["AAS103D","L",["Dr. Richa Agarwal"],"D-310",""]],[["AAI101","L",["Mr. Ujjal Chanda(DS)"],"D-310",""]],[["AAS101E","L",["Ms. Pratiksha Bhatia"],"D-310",""]],[["AEE101A","L",["Mr. Ravindra Kr Yadav"],"D-310",""]],[]],[[["AEE101A","L",["Mr. Ravindra Kr Yadav"],"D-308",""]],[["AAS104","L",["Dr. Shashi Sikriwal"],"D-308",""]],[["AAS103D","L",["Dr. Richa Agarwal"],"D-308",""]],[["LUNCH","X",[],"",""]],[["AEE151A","P",["Mr. Ravindra Kr Yadav","Mr. Vinod Kumar"],"B-107","1"],["AAS151","P",["Ms. Pratiksha Bhatia","Dr. Rajeev Kr Mishra"],"D-303","2"]],[["AEE151A","P",["Mr. Ravindra Kr Yadav","Mr. Vinod Kumar"],"B-107","1"],["AAS151","P",["Ms. Pratiksha Bhatia","Dr. Rajeev Kr Mishra"],"D-303","2"]],[["AAS101E","L",["Ms. Pratiksha Bhatia"],"D-308",""]],[["ACS101","L",["Mr. Rohit Kumar (AIML)"],"D-308",""]],[["AAI101","L",["Mr. Ujjal Chanda(DS)"],"D-308",""]],[]],[[["AAI101","L",["Mr. Ujjal Chanda(DS)"],"D-308",""]],[["AAS104","L",["Dr. Shashi Sikriwal"],"D-308",""]],[["AAS103D","L",["Dr. Richa Agarwal"],"D-308",""]],[["LUNCH","X",[],"",""]],[["ACE151E","P",["Mr. Nagesh Kumar Srivastava","Dr. Ashish Dewangan"],"D-316","1"],["AAS153","P",["Dr. Shashi Sikriwal","Ms. Pinky Adhikari"],"D-117","2"]],[["ACE151E","P",["Mr. Nagesh Kumar Srivastava","Dr. Ashish Dewangan"],"D-316","1"],["AAS153","P",["Dr. Shashi Sikriwal","Ms. Pinky Adhikari"],"D-117","2"]],[["ACE151E","P",["Mr. Nagesh Kumar Srivastava","Dr. Ashish Dewangan"],"D-316","1"]],[["AEE101A","L",["Mr. Ravindra Kr Yadav"],"D-310",""]],[["AAS101E","L",["Ms. Pratiksha Bhatia"],"D-310",""]],[]]],"CS AI-A":[[[["AAI101","L",["Ms. Shanu Verma(IT)"],"D-209",""]],[["AEE101A","L",["Mr. Manish Srivastava"],"D-209",""]],[["AAS104","L",["Ms. Pinky Adhikari"],"D-209",""]],[["AAS101E","L",["Dr. Bidyut Mallick"],"D-209",""]],[["AAS103D","L",["Dr. Angit"],"D-209",""]],[["LUNCH","X",[],"",""]],[["AAS103D","L",["Dr. Angit"],"D-210",""]],[["AAS153","P",["Dr. Shashi Sikriwal","Dr. Shyam Sunder"],"D-118","1"],["ACE151E","P",["Mr. Amit Kumar Richhariya","Dr. Niranjan Sahoo"],"D-316","2"]],[["AAS153","P",["Dr. Shashi Sikriwal","Dr. Shyam Sunder"],"D-118","1"],["ACE151E","P",["Mr. Amit Kumar Richhariya","Dr. Niranjan Sahoo"],"D-316","2"]],[["ACE151E","P",["Mr. Amit Kumar Richhariya","Dr. Niranjan Sahoo"],"D-316","2"]]],[[["AAS103D","L",["Dr. Angit"],"D-210",""]],[["AAI101","L",["Ms. Shanu Verma(IT)"],"D-210",""]],[["AAS104","L",["Ms. Pinky Adhikari"],"D-210",""]],[["LUNCH","X",[],"",""]],[["AEE101A","L",["Mr. Manish Srivastava"],"D-210",""]],[["AAS101E","L",["Dr. Bidyut Mallick"],"D-210",""]],[],[["ACE151E","P",["Dr. Brijesh Verma","Dr. Jiterdra Kumar"],"D-317","1"],["AAS153","P",["Mr. Vishlesh Singh","Dr. Shyam Sunder"],"D-117","2"]],[["ACE151E","P",["Dr. Brijesh Verma","Dr. Jiterdra Kumar"],"D-317","1"],["AAS153","P",["Mr. Vishlesh Singh","Dr. Shyam Sunder"],"D-117","2"]],[["ACE151E","P",["Dr. Brijesh Verma","Dr. Jiterdra Kumar"],"D-317","1"]]],[[["AEE101A","L",["Mr. Manish Srivastava"],"D-209",""]],[["AAS101E","L",["Dr. Bidyut Mallick"],"D-209",""]],[["AAS103D","L",["Dr. Angit"],"D-209",""]],[["AAS104","L",["Ms. Pinky Adhikari"],"D-209",""]],[["AAI101","L",["Ms. Shanu Verma(IT)"],"D-209",""]],[["LUNCH","X",[],"",""]],[],[["ACS101","L",["Mr. Palkesh Bhati (AIML)"],"D-210",""]],[["AAS101E","L",["Dr. Bidyut Mallick"],"D-210",""]],[]],[[["AAS151","P",["Dr. Bidyut Mallick","Dr. Pankaj Pathania"],"D-303","1"],["AEE151A","P",["Mr. Manish Srivastava","Dr. Smruti Ranjan Jagadeb"],"B-107","2"]],[["AAS151","P",["Dr. Bidyut Mallick","Dr. Pankaj Pathania"],"D-303","1"],["AEE151A","P",["Mr. Manish Srivastava","Dr. Smruti Ranjan Jagadeb"],"B-107","2"]],[],[["LUNCH","X",[],"",""]],[["AEE101A","L",["Mr. Manish Srivastava"],"D-210",""]],[["AAI101","L",["Ms. Shanu Verma(IT)"],"D-210",""]],[["AAS101E","L",["Dr. Bidyut Mallick"],"D-210",""]],[["AAS103D","L",["Dr. Angit"],"D-209",""]],[["ACS101","L",["Mr. Palkesh Bhati (AIML)"],"D-209",""]],[]],[[["AEE151A","P",["Mr. Manish Srivastava","Mr. Kanhaiya Kumar"],"B-109","1"],["AAS151","P",["Dr. Bidyut Mallick","Dr. Rajeev Kr Mishra"],"D-304","2"]],[["AEE151A","P",["Mr. Manish Srivastava","Mr. Kanhaiya Kumar"],"B-109","1"],["AAS151","P",["Dr. Bidyut Mallick","Dr. Rajeev Kr Mishra"],"D-304","2"]],[],[["LUNCH","X",[],"",""]],[["AAI101","L",["Ms. Shanu Verma(IT)"],"D-210",""]],[["AAS101E","L",["Dr. Bidyut Mallick"],"D-210",""]],[["AAS103D","L",["Dr. Angit"],"D-210",""]],[["AEE101A","L",["Mr. Manish Srivastava"],"D-210",""]],[["ACS101Lab","P",["Mr. Palkesh Bhati (AIML)","Ms Shivani"],"D-217A",""]],[["ACS101Lab","P",["Mr. Palkesh Bhati (AIML)","Ms Shivani"],"D-217A",""]]]],"CS AI-B":[[[["AAS101E","L",["Dr. Pankaj Verma"],"D-211",""]],[["AEE101A","L",["Mr. Vinod Kumar"],"D-211",""]],[["AAI101","L",["Mr. Prem Narayan(DS)"],"D-211",""]],[["LUNCH","X",[],"",""]],[["ACS101Lab","P",["Mr. Kundan(AI)","Mr. Ujjal Chanda(DS)"],"D-217A",""]],[["ACS101Lab","P",["Mr. Kundan(AI)","Mr. Ujjal Chanda(DS)"],"D-217A",""]],[["ACS101","L",["Mr. Kundan(AI)"],"D-211",""]],[["AAS104","L",["Mr. Sunny Kumar (Eng)"],"D-211",""]],[["AAS103D","L",["Dr. Avinash Kr. Yadav"],"D-211",""]],[]],[[["AEE101A","L",["Mr. Vinod Kumar"],"D-211",""]],[["AAS151","P",["Dr. Pankaj Pathania","Dr. Rajendra Prasad"],"D-304","1"],["AEE151A","P",["Mr. Vinod Kumar","Mr. Manish Srivastava"],"B-109","2"]],[["AAS151","P",["Dr. Pankaj Pathania","Dr. Rajendra Prasad"],"D-304","1"],["AEE151A","P",["Mr. Vinod Kumar","Mr. Manish Srivastava"],"B-109","2"]],[["LUNCH","X",[],"",""]],[["AAI101","L",["Mr. Prem Narayan(DS)"],"D-211",""]],[["AAS103D","L",["Dr. Avinash Kr. Yadav"],"D-211",""]],[["AAS103D","L",["Dr. Avinash Kr. Yadav"],"D-211",""]],[["AAS101E","L",["Dr. Pankaj Verma"],"D-211",""]],[["AAS101E","L",["Dr. Pankaj Verma"],"D-211",""]],[]],[[["ACS101","L",["Mr. Kundan(AI)"],"D-211",""]],[["AAI101","L",["Mr. Prem Narayan(DS)"],"D-211",""]],[["AEE101A","L",["Mr. Vinod Kumar"],"D-211",""]],[["AAS101E","L",["Dr. Pankaj Verma"],"D-211",""]],[["LUNCH","X",[],"",""]],[["AAS103D","L",["Dr. Avinash Kr. Yadav"],"D-210",""]],[["AAS104","L",["Mr. Sunny Kumar (Eng)"],"D-210",""]],[["ACE151E","P",["Dr. Debayan Mandal","Mr. Amit Kumar Richhariya"],"D-316","1"],["AAS153","P",["Mr. Sunny Kumar (Eng)","Dr. Ram Avtar"],"D-118","2"]],[["ACE151E","P",["Dr. Debayan Mandal","Mr. Amit Kumar Richhariya"],"D-316","1"],["AAS153","P",["Mr. Sunny Kumar (Eng)","Dr. Ram Avtar"],"D-118","2"]],[["ACE151E","P",["Dr. Debayan Mandal","Mr. Amit Kumar Richhariya"],"D-316","1"]]],[[["AAS101E","L",["Dr. Pankaj Verma"],"D-211",""]],[["AEE101A","L",["Mr. Vinod Kumar"],"D-211",""]],[],[["LUNCH","X",[],"",""]],[["AAS153","P",["Mr. Sunny Kumar (Eng)","Ms. Pinky Adhikari"],"D-117","1"],["ACE151E","P",["Dr. Jiterdra Kumar","Dr. Brijesh Verma"],"D-317","2"]],[["AAS153","P",["Mr. Sunny Kumar (Eng)","Ms. Pinky Adhikari"],"D-117","1"],["ACE151E","P",["Dr. Jiterdra Kumar","Dr. Brijesh Verma"],"D-317","2"]],[["ACE151E","P",["Dr. Jiterdra Kumar","Dr. Brijesh Verma"],"D-317","2"]],[["AAS103D","L",["Dr. Avinash Kr. Yadav"],"D-210",""]],[["AAI101","L",["Mr. Prem Narayan(DS)"],"D-210",""]],[]],[[["AAS104","L",["Mr. Sunny Kumar (Eng)"],"D-211",""]],[["AAS103D","L",["Dr. Avinash Kr. Yadav"],"D-211",""]],[["AEE101A","L",["Mr. Vinod Kumar"],"D-211",""]],[["AAS101E","L",["Dr. Pankaj Verma"],"D-211",""]],[["AAI101","L",["Mr. Prem Narayan(DS)"],"D-211",""]],[["LUNCH","X",[],"",""]],[],[["AEE151A","P",["Mr. Vinod Kumar","Mr. Kanhaiya Kumar"],"B-107","1"],["AAS151","P",["Dr. Bidyut Mallick","Dr. Pankaj Verma"],"D-303","2"]],[["AEE151A","P",["Mr. Vinod Kumar","Mr. Kanhaiya Kumar"],"B-107","1"],["AAS151","P",["Dr. Bidyut Mallick","Dr. Pankaj Verma"],"D-303","2"]],[]]],"CS AI-C":[[[["AAS104","L",["Ms. Ayushi Saini"],"D-210",""]],[["AAS103D","L",["Dr. Virender Singh"],"D-210",""]],[["AEE101A","L",["Dr. V S Gupta"],"D-210",""]],[["LUNCH","X",[],"",""]],[["AAI101","L",["Ms. Jyoti Kumari(AIML)"],"D-210",""]],[["AAS101E","L",["Dr. Gaurav Singh"],"D-210",""]],[],[["AAS151","P",["Dr. Rajendra Prasad","Dr. Bidyut Mallick"],"D-303","1"],["AEE151A","P",["Dr. V S Gupta","Dr. Smruti Ranjan Jagadeb"],"B-107","2"]],[["AAS151","P",["Dr. Rajendra Prasad","Dr. Bidyut Mallick"],"D-303","1"],["AEE151A","P",["Dr. V S Gupta","Dr. Smruti Ranjan Jagadeb"],"B-107","2"]],[]],[[["AAS101E","L",["Dr. Gaurav Singh"],"D-209",""]],[["AAS103D","L",["Dr. Virender Singh"],"D-209",""]],[["ACS101","L",["Mr. Ujjal Chanda(DS)"],"D-209",""]],[["AAS104","L",["Ms. Ayushi Saini"],"D-209",""]],[["AAI101","L",["Ms. Jyoti Kumari(AIML)"],"D-209",""]],[["LUNCH","X",[],"",""]],[["AEE101A","L",["Dr. V S Gupta"],"D-210",""]],[["AAS153","P",["Ms. Ayushi Saini","Dr. Vinod Pal"],"D-118","1"],["ACE151E","P",["Dr. Niranjan Sahoo","Mr. Nausad Khan"],"D-316","2"]],[["AAS153","P",["Ms. Ayushi Saini","Dr. Vinod Pal"],"D-118","1"],["ACE151E","P",["Dr. Niranjan Sahoo","Mr. Nausad Khan"],"D-316","2"]],[["ACE151E","P",["Dr. Niranjan Sahoo","Mr. Nausad Khan"],"D-316","2"]]],[[["ACE151E","P",["Dr. Anil Kumar Sethi","Dr. Najeeb Ullah Khan"],"D-316","1"],["AAS153","P",["Ms. Ayushi Saini","Dr. Ram Avtar"],"D-117","2"]],[["ACE151E","P",["Dr. Anil Kumar Sethi","Dr. Najeeb Ullah Khan"],"D-316","1"],["AAS153","P",["Ms. Ayushi Saini","Dr. Ram Avtar"],"D-117","2"]],[["ACE151E","P",["Dr. Anil Kumar Sethi","Dr. Najeeb Ullah Khan"],"D-316","1"]],[["LUNCH","X",[],"",""]],[["AAI101","L",["Ms. Jyoti Kumari(AIML)"],"D-210",""]],[["AEE101A","L",["Dr. V S Gupta"],"D-211",""]],[["AAS103D","L",["Dr. Virender Singh"],"D-211",""]],[["AAS103D","L",["Dr. Virender Singh"],"D-211",""]],[["AAS101E","L",["Dr. Gaurav Singh"],"D-211",""]],[]],[[["ACS101Lab","P",["Mr. Ujjal Chanda(DS)","Ms. Shanu Verma(IT)"],"D-217A",""]],[["ACS101Lab","P",["Mr. Ujjal Chanda(DS)","Ms. Shanu Verma(IT)"],"D-217A",""]],[["AAS103D","L",["Dr. Virender Singh"],"D-211",""]],[["LUNCH","X",[],"",""]],[["AEE101A","L",["Dr. V S Gupta"],"D-211",""]],[["ACS101","L",["Mr. Ujjal Chanda(DS)"],"D-211",""]],[["AAS101E","L",["Dr. Gaurav Singh"],"D-211",""]],[["AAS101E","L",["Dr. Gaurav Singh"],"D-211",""]],[["AAI101","L",["Ms. Jyoti Kumari(AIML)"],"D-211",""]],[]],[[["AAS104","L",["Ms. Ayushi Saini"],"D-209",""]],[["AAI101","L",["Ms. Jyoti Kumari(AIML)"],"D-209",""]],[["AAS101E","L",["Dr. Gaurav Singh"],"D-209",""]],[["AAS103D","L",["Dr. Virender Singh"],"D-209",""]],[["LUNCH","X",[],"",""]],[["AEE151A","P",["Dr. V S Gupta","Mr. Nitesh Kr Singh"],"B-109","1"],["AAS151","P",["Dr. Rajendra Prasad","Ms. Pratiksha Bhatia"],"D-303","2"]],[["AEE151A","P",["Dr. V S Gupta","Mr. Nitesh Kr Singh"],"B-109","1"],["AAS151","P",["Dr. Rajendra Prasad","Ms. Pratiksha Bhatia"],"D-303","2"]],[["AEE101A","L",["Dr. V S Gupta"],"D-203",""]],[],[]]],"CS DS-A":[[[["AAS153","P",["Mr. Vishlesh Singh","Dr. Shyam Sunder"],"D-117","1"],["ACE151E","P",["Dr. Amir Khan","Dr. Akhileshwar Nirala"],"D-317","2"]],[["AAS153","P",["Mr. Vishlesh Singh","Dr. Shyam Sunder"],"D-117","1"],["ACE151E","P",["Dr. Amir Khan","Dr. Akhileshwar Nirala"],"D-317","2"]],[["ACE151E","P",["Dr. Amir Khan","Dr. Akhileshwar Nirala"],"D-317","2"]],[["AAS101E","L",["Dr. Rajesh Tripathi"],"D-205",""]],[["AEE101A","L",["Dr. Manoj Saini"],"D-205",""]],[["LUNCH","X",[],"",""]],[["AAS103D","L",["Dr. Pardeep"],"D-205",""]],[["AAI101","L",["Mr. Arshad Khan (CS)"],"D-205",""]],[["AAS104","L",["Mr. Vishlesh Singh"],"D-205",""]],[]],[[["AEE151A","P",["Mr. Chandan Kumar","Dr. V S Gupta"],"B-107","1"],["AAS151","P",["Dr. Pankaj Verma","Dr. Bidyut Mallick"],"D-303","2"]],[["AEE151A","P",["Mr. Chandan Kumar","Dr. V S Gupta"],"B-107","1"],["AAS151","P",["Dr. Pankaj Verma","Dr. Bidyut Mallick"],"D-303","2"]],[["AAI101","L",["Mr. Arshad Khan (CS)"],"D-203",""]],[["AAS103D","L",["Dr. Pardeep"],"D-203",""]],[["ACS101","L",["Mr. Mriganka Das (DS)"],"D-203",""]],[["LUNCH","X",[],"",""]],[["AAS104","L",["Mr. Vishlesh Singh"],"D-205",""]],[["AAS101E","L",["Dr. Rajesh Tripathi"],"D-205",""]],[["AEE101A","L",["Dr. Manoj Saini"],"D-205",""]],[]],[[["AAI101","L",["Mr. Arshad Khan (CS)"],"D-205",""]],[["ACS101","L",["Mr. Mriganka Das (DS)"],"D-205",""]],[["AAS101E","L",["Dr. Rajesh Tripathi"],"D-205",""]],[],[["LUNCH","X",[],"",""]],[["AAS103D","L",["Dr. Pardeep"],"D-205",""]],[["AEE101A","L",["Dr. Manoj Saini"],"D-205",""]],[["ACE151E","P",["Dr. Jiterdra Kumar","Md Ozair Arshad"],"D-317","1"],["AAS153","P",["Mr. Vishlesh Singh","Dr. Vinod Pal"],"D-117","2"]],[["ACE151E","P",["Dr. Jiterdra Kumar","Md Ozair Arshad"],"D-317","1"],["AAS153","P",["Mr. Vishlesh Singh","Dr. Vinod Pal"],"D-117","2"]],[["ACE151E","P",["Dr. Jiterdra Kumar","Md Ozair Arshad"],"D-317","1"]]],[[["AAS103D","L",["Dr. Pardeep"],"D-203",""]],[["AAS103D","L",["Dr. Pardeep"],"D-203",""]],[["AAS101E","L",["Dr. Rajesh Tripathi"],"D-203",""]],[["LUNCH","X",[],"",""]],[["AEE101A","L",["Dr. Manoj Saini"],"D-203",""]],[["AAI101","L",["Mr. Arshad Khan (CS)"],"D-203",""]],[],[["AAS151","P",["Dr. Pankaj Pathania","Dr. Rajeev Kr Mishra"],"D-303","1"],["AEE151A","P",["Mr. Manish Srivastava","Mr. Nitesh Kr Singh"],"B-107","2"]],[["AAS151","P",["Dr. Pankaj Pathania","Dr. Rajeev Kr Mishra"],"D-303","1"],["AEE151A","P",["Mr. Manish Srivastava","Mr. Nitesh Kr Singh"],"B-107","2"]],[]],[[["AEE101A","L",["Dr. Manoj Saini"],"D-205",""]],[["AAS101E","L",["Dr. Rajesh Tripathi"],"D-205",""]],[["ACS101Lab","P",["Mr. Mriganka Das (DS)","Mr. Palkesh Bhati (AIML)"],"D-217A",""]],[["ACS101Lab","P",["Mr. Mriganka Das (DS)","Mr. Palkesh Bhati (AIML)"],"D-217A",""]],[["LUNCH","X",[],"",""]],[["AAS103D","L",["Dr. Pardeep"],"D-205",""]],[["AAS101E","L",["Dr. Rajesh Tripathi"],"D-205",""]],[["AAI101","L",["Mr. Arshad Khan (CS)"],"D-205",""]],[["AAS104","L",["Mr. Vishlesh Singh"],"D-205",""]],[]]],"CS DS-B":[[[["AAS153","P",["Ms. Pinky Adhikari","Mr. Sunny Kumar (Eng)"],"D-118","1"],["ACE151E","P",["Md Ozair Arshad","Dr. Vivek Singh"],"D-316","2"]],[["AAS153","P",["Ms. Pinky Adhikari","Mr. Sunny Kumar (Eng)"],"D-118","1"],["ACE151E","P",["Md Ozair Arshad","Dr. Vivek Singh"],"D-316","2"]],[["ACE151E","P",["Md Ozair Arshad","Dr. Vivek Singh"],"D-316","2"]],[["LUNCH","X",[],"",""]],[["AAS104","L",["Mr. Vishlesh Singh"],"D-203",""]],[["AEE101A","L",["Dr. Gauri Katiyar"],"D-203",""]],[["AAS103D","L",["Dr. Sunny Kumar"],"D-203",""]],[["AAI101","L",["Mr. Palkesh Bhati (AIML)"],"D-203",""]],[["AAS101E","L",["Ms. Pratiksha Bhatia"],"D-203",""]],[]],[[["AAS101E","L",["Ms. Pratiksha Bhatia"],"D-203",""]],[["AAS103D","L",["Dr. Sunny Kumar"],"D-203",""]],[["AEE101A","L",["Dr. Gauri Katiyar"],"D-211",""]],[["LUNCH","X",[],"",""]],[["AAS101E","L",["Ms. Pratiksha Bhatia"],"D-205",""]],[["AAI101","L",["Mr. Palkesh Bhati (AIML)"],"D-205",""]],[],[["AAS151","P",["Dr. Bidyut Mallick","Dr. Gaurav Singh"],"D-304","1"],["AEE151A","P",["Dr. Gauri Katiyar","Dr. Sunil K Chaudhary"],"B-109","2"]],[["AAS151","P",["Dr. Bidyut Mallick","Dr. Gaurav Singh"],"D-304","1"],["AEE151A","P",["Dr. Gauri Katiyar","Dr. Sunil K Chaudhary"],"B-109","2"]],[]],[[["AEE101A","L",["Dr. Gauri Katiyar"],"D-203",""]],[["AAS103D","L",["Dr. Sunny Kumar"],"D-203",""]],[["AAS101E","L",["Ms. Pratiksha Bhatia"],"D-203",""]],[["LUNCH","X",[],"",""]],[["AEE151A","P",["Dr. Gauri Katiyar","Mr. Chandan Kumar"],"B-109","1"],["AAS151","P",["Dr. Rajeev Kr Mishra","Ms. Pratiksha Bhatia"],"D-303","2"]],[["AEE151A","P",["Dr. Gauri Katiyar","Mr. Chandan Kumar"],"B-109","1"],["AAS151","P",["Dr. Rajeev Kr Mishra","Ms. Pratiksha Bhatia"],"D-303","2"]],[],[["ACS101","L",["Mr. Arshad Khan (CS)"],"D-205",""]],[["AAI101","L",["Mr. Palkesh Bhati (AIML)"],"D-205",""]],[]],[[["AAS104","L",["Mr. Vishlesh Singh"],"D-205",""]],[["AEE101A","L",["Dr. Gauri Katiyar"],"D-205",""]],[["ACS101Lab","P",["Mr. Arshad Khan (CS)","Mr. Sunil Kr Yadav(IT)"],"D-217A",""]],[["ACS101Lab","P",["Mr. Arshad Khan (CS)","Mr. Sunil Kr Yadav(IT)"],"D-217A",""]],[["LUNCH","X",[],"",""]],[["AAS103D","L",["Dr. Sunny Kumar"],"D-205",""]],[["AAI101","L",["Mr. Palkesh Bhati (AIML)"],"D-205",""]],[["ACS101","L",["Mr. Arshad Khan (CS)"],"D-205",""]],[["AAS101E","L",["Ms. Pratiksha Bhatia"],"D-205",""]],[]],[[["AAS103D","L",["Dr. Sunny Kumar"],"D-203",""]],[["AAS103D","L",["Dr. Sunny Kumar"],"D-203",""]],[["AAS101E","L",["Ms. Pratiksha Bhatia"],"D-203",""]],[["AEE101A","L",["Dr. Gauri Katiyar"],"D-203",""]],[["LUNCH","X",[],"",""]],[["AAS104","L",["Mr. Vishlesh Singh"],"D-203",""]],[["AAI101","L",["Mr. Palkesh Bhati (AIML)"],"D-203",""]],[["ACE151E","P",["Mrs. Rashmi Maheshwari","Mr. Raj Kumar"],"D-316","1"],["AAS153","P",["Dr. Shyam Sunder","Dr. Ram Avtar"],"D-117","2"]],[["ACE151E","P",["Mrs. Rashmi Maheshwari","Mr. Raj Kumar"],"D-316","1"],["AAS153","P",["Dr. Shyam Sunder","Dr. Ram Avtar"],"D-117","2"]],[["ACE151E","P",["Mrs. Rashmi Maheshwari","Mr. Raj Kumar"],"D-316","1"]]]],"CS DS-C":[[[["AAS104","L",["Dr. Shashi Sikriwal"],"D-308",""]],[["AEE151A","P",["Dr. Sunil K Chaudhary","Dr. Gauri Katiyar"],"B-109","1"],["AAS151","P",["Dr. Pankaj Verma","Ms. Pratiksha Bhatia"],"D-303","2"]],[["AEE151A","P",["Dr. Sunil K Chaudhary","Dr. Gauri Katiyar"],"B-109","1"],["AAS151","P",["Dr. Pankaj Verma","Ms. Pratiksha Bhatia"],"D-303","2"]],[["LUNCH","X",[],"",""]],[["AAI101","L",["Mr. Manjeet(AI)"],"D-308",""]],[["AAS101E","L",["Dr. Pankaj Verma"],"D-308",""]],[["AAS103D","L",["Dr. Richa Agarwal"],"D-308",""]],[["AEE101A","L",["Dr. Sunil K Chaudhary"],"D-308",""]],[["ACS101","L",["Ms. Jyoti Kumari(AIML)"],"D-308",""]],[]],[[["AAS103D","L",["Dr. Richa Agarwal"],"D-309",""]],[["AAS103D","L",["Dr. Richa Agarwal"],"D-309",""]],[["AEE101A","L",["Dr. Sunil K Chaudhary"],"D-309",""]],[["AAI101","L",["Mr. Manjeet(AI)"],"D-312",""]],[["AAS101E","L",["Dr. Pankaj Verma"],"D-312",""]],[["LUNCH","X",[],"",""]],[["ACS101Lab","P",["Ms. Jyoti Kumari(AIML)","Ms. Shanu Verma(IT)"],"D-217A",""]],[["ACS101Lab","P",["Ms. Jyoti Kumari(AIML)","Ms. Shanu Verma(IT)"],"D-217A",""]],[],[]],[[["AAS151","P",["Dr. Rajeev Kr Mishra","Dr. Rajendra Prasad"],"D-303","1"],["AEE151A","P",["Dr. Sunil K Chaudhary","Dr. Manoj Saini"],"B-109","2"]],[["AAS151","P",["Dr. Rajeev Kr Mishra","Dr. Rajendra Prasad"],"D-303","1"],["AEE151A","P",["Dr. Sunil K Chaudhary","Dr. Manoj Saini"],"B-109","2"]],[["AAS101E","L",["Dr. Pankaj Verma"],"D-312",""]],[["AAS104","L",["Dr. Shashi Sikriwal"],"D-312",""]],[["LUNCH","X",[],"",""]],[["AAI101","L",["Mr. Manjeet(AI)"],"D-308",""]],[["AEE101A","L",["Dr. Sunil K Chaudhary"],"D-308",""]],[["ACS101","L",["Ms. Jyoti Kumari(AIML)"],"D-308",""]],[["AAS103D","L",["Dr. Richa Agarwal"],"D-308",""]],[]],[[["ACE151E","P",["Md Ozair Arshad","Dr. Jiterdra Kumar"],"D-316","1"],["AAS153","P",["Ms. Neha Verma","Ms. Ayushi Saini"],"D-118","2"]],[["ACE151E","P",["Md Ozair Arshad","Dr. Jiterdra Kumar"],"D-316","1"],["AAS153","P",["Ms. Neha Verma","Ms. Ayushi Saini"],"D-118","2"]],[["ACE151E","P",["Md Ozair Arshad","Dr. Jiterdra Kumar"],"D-316","1"]],[["AAI101","L",["Mr. Manjeet(AI)"],"D-310",""]],[["LUNCH","X",[],"",""]],[["AAS103D","L",["Dr. Richa Agarwal"],"D-312",""]],[["AEE101A","L",["Dr. Sunil K Chaudhary"],"D-312",""]],[["AAS101E","L",["Dr. Pankaj Verma"],"D-312",""]],[["AAS101E","L",["Dr. Pankaj Verma"],"D-312",""]],[]],[[["AAS153","P",["Ms. Pinky Adhikari","Dr. Ram Avtar"],"D-117","1"],["ACE151E","P",["Dr. Babulal","Dr. Anil Kumar Shrivastava"],"D-317","2"]],[["AAS153","P",["Ms. Pinky Adhikari","Dr. Ram Avtar"],"D-117","1"],["ACE151E","P",["Dr. Babulal","Dr. Anil Kumar Shrivastava"],"D-317","2"]],[["ACE151E","P",["Dr. Babulal","Dr. Anil Kumar Shrivastava"],"D-317","2"]],[["LUNCH","X",[],"",""]],[["AAS103D","L",["Dr. Richa Agarwal"],"D-308",""]],[["AAS101E","L",["Dr. Pankaj Verma"],"D-308",""]],[["AAI101","L",["Mr. Manjeet(AI)"],"D-308",""]],[["AAS104","L",["Dr. Shashi Sikriwal"],"D-308",""]],[["AEE101A","L",["Dr. Sunil K Chaudhary"],"D-308",""]],[]]],"CS-A":[[[["AAS103D","L",["Dr. Anita Alaria"],"D-401",""]],[["AME101A","L",["Dr. Jeetendra Kumar Yadav"],"D-401",""]],[["AEC101A","L",["Dr. Amit Singh"],"D-401",""]],[["LUNCH","X",[],"",""]],[["AID151","P",["Md Ozair Arshad","Mr. Manish Srivastava","Mr. Arshad Khan (CS)"],"W-001",""]],[["AID151","P",["Md Ozair Arshad","Mr. Manish Srivastava","Mr. Arshad Khan (CS)"],"W-001",""]],[["AID151","P",["Md Ozair Arshad","Mr. Manish Srivastava","Mr. Arshad Khan (CS)"],"W-001",""]],[["AAS102D","L",["Dr. Vaishali Singla"],"D-401",""]],[["AAS105","L",["Dr. Vinod Pal"],"D-401",""]],[]],[[["ACS101Lab","P",["Ms. Divya Joshi","Mr. Kundan(AI)"],"D-217A",""]],[["ACS101Lab","P",["Ms. Divya Joshi","Mr. Kundan(AI)"],"D-217A",""]],[["AEC151A","P",["Dr. Amit Singh","Mr. Bhola Nath Gupta"],"B-206","1"]],[["AEC151A","P",["Dr. Amit Singh","Mr. Bhola Nath Gupta"],"B-206","1"]],[["LUNCH","X",[],"",""]],[["AME101A","L",["Dr. Jeetendra Kumar Yadav"],"D-402",""]],[["AAS102D","L",["Dr. Vaishali Singla"],"D-402",""]],[["AEC101A","L",["Dr. Amit Singh"],"D-402",""]],[["AAS103D","L",["Dr. Anita Alaria"],"D-402",""]],[]],[[["ACS101","L",["Ms. Divya Joshi"],"D-402",""]],[["AME101A","L",["Dr. Jeetendra Kumar Yadav"],"D-402",""]],[["AAS103D","L",["Dr. Anita Alaria"],"D-402",""]],[["AAC101","L",["Dr. Prama Bhattacherjee"],"D-402",""]],[["AAS102D","L",["Dr. Vaishali Singla"],"D-402",""]],[["LUNCH","X",[],"",""]],[["AEC151A","P",["Dr. Amit Singh","Dr. Ravi"],"B-206","2"]],[["AEC151A","P",["Dr. Amit Singh","Dr. Ravi"],"B-206","2"]],[["AEC101A","L",["Dr. Amit Singh"],"D-401",""]],[]],[[["AAS152D","P",["Dr. Vaishali Singla","Dr. Mrinmoy Chini","Dr. Smriti Tripathi"],"D-103",""]],[["AAS152D","P",["Dr. Vaishali Singla","Dr. Mrinmoy Chini","Dr. Smriti Tripathi"],"D-103",""]],[["AAS103D","L",["Dr. Anita Alaria"],"D-401",""]],[["AAS105","L",["Dr. Vinod Pal"],"D-401",""]],[["LUNCH","X",[],"",""]],[["AAS102D","L",["Dr. Vaishali Singla"],"D-401",""]],[["AEC101A","L",["Dr. Amit Singh"],"D-401",""]],[["ACS101","L",["Ms. Divya Joshi"],"D-401",""]],[["AME101A","L",["Dr. Jeetendra Kumar Yadav"],"D-401",""]],[]],[[["AAC101","L",["Dr. Prama Bhattacherjee"],"D-401",""]],[["AME101A","L",["Dr. Jeetendra Kumar Yadav"],"D-401",""]],[["AEC101A","L",["Dr. Amit Singh"],"D-401",""]],[["LUNCH","X",[],"",""]],[["AAS103D","L",["Dr. Anita Alaria"],"D-401",""]],[["AAS103D","L",["Dr. Anita Alaria"],"D-402",""]],[["AAS105","L",["Dr. Vinod Pal"],"D-402",""]],[["AAS102D","L",["Dr. Vaishali Singla"],"D-402",""]],[["AAS102D","L",["Dr. Vaishali Singla"],"D-402",""]],[]]],"CS-B":[[[["ACS101","L",["Ms. Jyoti Kumari(AIML)"],"D-403",""]],[["AAS102D","L",["Dr. Mohd. Kashif"],"D-403",""]],[["AAS103D","L",["Dr. Padam Singh"],"D-403",""]],[["LUNCH","X",[],"",""]],[["AAS105","L",["Dr. Ram Avtar"],"D-403",""]],[["AME101A","L",["Mrs. Rashmi Maheshwari"],"D-403",""]],[["AEC101A","L",["Mr. Mukesh Chauhan"],"D-403",""]],[["AAS103D","L",["Dr. Padam Singh"],"D-403",""]],[["AEC151A","P",["Mr. Mukesh Chauhan","Dr. Amit Singh"],"B-206","1"]],[["AEC151A","P",["Mr. Mukesh Chauhan","Dr. Amit Singh"],"B-206","1"]]],[[["AAC101","L",["Dr. Smriti Tripathi"],"D-403",""]],[["ACS101","L",["Ms. Jyoti Kumari(AIML)"],"D-403",""]],[["AAS102D","L",["Dr. Mohd. Kashif"],"D-403",""]],[["AME101A","L",["Mrs. Rashmi Maheshwari"],"D-403",""]],[["AAS105","L",["Dr. Ram Avtar"],"D-403",""]],[["LUNCH","X",[],"",""]],[["AEC101A","L",["Mr. Mukesh Chauhan"],"D-403",""]],[["AAS103D","L",["Dr. Padam Singh"],"D-403",""]],[["AEC151A","P",["Mr. Mukesh Chauhan","Mr. Amit Kesarwani"],"B-306","2"]],[["AEC151A","P",["Mr. Mukesh Chauhan","Mr. Amit Kesarwani"],"B-306","2"]]],[[["AAS152D","P",["Dr. Mohd. Kashif","Dr. Mrinmoy Chini","Dr. Vaishali Singla"],"D-103",""]],[["AAS152D","P",["Dr. Mohd. Kashif","Dr. Mrinmoy Chini","Dr. Vaishali Singla"],"D-103",""]],[],[["AEC101A","L",["Mr. Mukesh Chauhan"],"D-404",""]],[["LUNCH","X",[],"",""]],[["AAS102D","L",["Dr. Mohd. Kashif"],"D-402",""]],[["AME101A","L",["Mrs. Rashmi Maheshwari"],"D-402",""]],[["AAS103D","L",["Dr. Padam Singh"],"D-402",""]],[],[]],[[["AID151","P",["Mrs. Rashmi Maheshwari","Dr. Amit Singh","Mr. Prem Narayan(DS)"],"W-001",""]],[["AID151","P",["Mrs. Rashmi Maheshwari","Dr. Amit Singh","Mr. Prem Narayan(DS)"],"W-001",""]],[["AID151","P",["Mrs. Rashmi Maheshwari","Dr. Amit Singh","Mr. Prem Narayan(DS)"],"W-001",""]],[["LUNCH","X",[],"",""]],[["AAS102D","L",["Dr. Mohd. Kashif"],"D-402",""]],[["AEC101A","L",["Mr. Mukesh Chauhan"],"D-403",""]],[["AAC101","L",["Dr. Smriti Tripathi"],"D-403",""]],[["AAS103D","L",["Dr. Padam Singh"],"D-403",""]],[["AME101A","L",["Mrs. Rashmi Maheshwari"],"D-403",""]],[]],[[["AAS102D","L",["Dr. Mohd. Kashif"],"D-402",""]],[["AAS103D","L",["Dr. Padam Singh"],"D-402",""]],[["AME101A","L",["Mrs. Rashmi Maheshwari"],"D-402",""]],[["AAS105","L",["Dr. Ram Avtar"],"D-402",""]],[["AEC101A","L",["Mr. Mukesh Chauhan"],"D-402",""]],[["LUNCH","X",[],"",""]],[["ACS101Lab","P",["Ms. Jyoti Kumari(AIML)","Mr. Rohit Kumar (AIML)"],"D-217A",""]],[["ACS101Lab","P",["Ms. Jyoti Kumari(AIML)","Mr. Rohit Kumar (AIML)"],"D-217A",""]],[["AAS102D","L",["Dr. Mohd. Kashif"],"D-203",""]],[]]],"CS-C":[[[["AID151","P",["Mr. Raj Kumar","Dr. Ravi","Ms. Divya Joshi"],"W-001",""]],[["AID151","P",["Mr. Raj Kumar","Dr. Ravi","Ms. Divya Joshi"],"W-001",""]],[["AID151","P",["Mr. Raj Kumar","Dr. Ravi","Ms. Divya Joshi"],"W-001",""]],[["AAS103D","L",["Dr. Virender Singh"],"D-403",""]],[["LUNCH","X",[],"",""]],[["AEC101A","L",["Mr. Bhola Nath Gupta"],"D-404",""]],[["AAS105","L",["Mr. Sunny Kumar (Eng)"],"D-404",""]],[["AAS102D","L",["Dr. Mohd. Kashif"],"D-404",""]],[["AME101A","L",["Mr. Raj Kumar"],"D-404",""]],[]],[[["AEC151A","P",["Mr. Bhola Nath Gupta","Dr. Ravi"],"B-306","2"]],[["AEC151A","P",["Mr. Bhola Nath Gupta","Dr. Ravi"],"B-306","2"]],[["ACS101Lab","P",["Mr. Vipin Yadav","Dr. Rabel Gaharoy"],"D-217A",""]],[["ACS101Lab","P",["Mr. Vipin Yadav","Dr. Rabel Gaharoy"],"D-217A",""]],[["LUNCH","X",[],"",""]],[["AAS103D","L",["Dr. Virender Singh"],"D-404",""]],[["AAS102D","L",["Dr. Mohd. Kashif"],"D-404",""]],[["AEC101A","L",["Mr. Bhola Nath Gupta"],"D-404",""]],[["AME101A","L",["Mr. Raj Kumar"],"D-404",""]],[]],[[["AAS105","L",["Mr. Sunny Kumar (Eng)"],"D-403",""]],[["AME101A","L",["Mr. Raj Kumar"],"D-403",""]],[["AAS103D","L",["Dr. Virender Singh"],"D-403",""]],[["AAS103D","L",["Dr. Virender Singh"],"D-403",""]],[["LUNCH","X",[],"",""]],[["AAC101","L",["Dr. Apoorva Malik"],"D-403",""]],[["AEC101A","L",["Mr. Bhola Nath Gupta"],"D-403",""]],[["AAS102D","L",["Dr. Mohd. Kashif"],"D-404",""]],[["AAS102D","L",["Dr. Mohd. Kashif"],"D-404",""]],[]],[[["AAS102D","L",["Dr. Mohd. Kashif"],"D-403",""]],[["AEC101A","L",["Mr. Bhola Nath Gupta"],"D-403",""]],[],[["LUNCH","X",[],"",""]],[["AAS103D","L",["Dr. Virender Singh"],"D-404",""]],[["ACS101","L",["Mr. Vipin Yadav"],"D-404",""]],[["AME101A","L",["Mr. Raj Kumar"],"D-404",""]],[["AAS152D","P",["Dr. Mohd. Kashif","Dr. Apoorva Malik","Dr. Vikas"],"D-103",""]],[["AAS152D","P",["Dr. Mohd. Kashif","Dr. Apoorva Malik","Dr. Vikas"],"D-103",""]],[]],[[["AAC101","L",["Dr. Apoorva Malik"],"D-404",""]],[["AAS103D","L",["Dr. Virender Singh"],"D-404",""]],[["AME101A","L",["Mr. Raj Kumar"],"D-404",""]],[["AAS105","L",["Mr. Sunny Kumar (Eng)"],"D-404",""]],[["AEC101A","L",["Mr. Bhola Nath Gupta"],"D-404",""]],[["LUNCH","X",[],"",""]],[["AAS102D","L",["Dr. Mohd. Kashif"],"D-403",""]],[["ACS101","L",["Mr. Vipin Yadav"],"D-403",""]],[["AEC151A","P",["Mr. Bhola Nath Gupta","Dr. Himanshu Chhabra"],"B-206","1"]],[["AEC151A","P",["Mr. Bhola Nath Gupta","Dr. Himanshu Chhabra"],"B-206","1"]]]],"CS-HINDI":[[[["AAS102D","L",["Dr. Vaishali Singla"],"D-203",""]],[["AAC101","L",["Dr. Leena Singh"],"D-203",""]],[["AEC101A","L",["Ms. Ranjana Kumari"],"D-203",""]],[["LUNCH","X",[],"",""]],[["AAS152D","P",["Dr. Vaishali Singla","Dr. Shelly Kujur","Dr. Smriti Tripathi"],"D-103",""]],[["AAS152D","P",["Dr. Vaishali Singla","Dr. Shelly Kujur","Dr. Smriti Tripathi"],"D-103",""]],[],[["AME101A","L",["Mr. Nagesh Kumar Srivastava"],"D-210",""]],[["AAS103D","L",["Dr. Sonu Bai"],"D-210",""]],[]],[[["AID151","P",["Mr. Nagesh Kumar Srivastava","Mr. Atul Kumar","Mr. Manam Azam"],"W-001",""]],[["AID151","P",["Mr. Nagesh Kumar Srivastava","Mr. Atul Kumar","Mr. Manam Azam"],"W-001",""]],[["AID151","P",["Mr. Nagesh Kumar Srivastava","Mr. Atul Kumar","Mr. Manam Azam"],"W-001",""]],[["AAS102D","L",["Dr. Vaishali Singla"],"D-210",""]],[["LUNCH","X",[],"",""]],[["AAS103D","L",["Dr. Sonu Bai"],"D-203",""]],[["AAS105","L",["Ms. Ayushi Saini"],"D-203",""]],[["AEC101A","L",["Ms. Ranjana Kumari"],"D-203",""]],[["AME101A","L",["Mr. Nagesh Kumar Srivastava"],"D-203",""]],[]],[[["AEC151A","P",["Ms. Ranjana Kumari","Mr. Bhola Nath Gupta"],"B-206","1"]],[["AEC151A","P",["Ms. Ranjana Kumari","Mr. Bhola Nath Gupta"],"B-206","1"]],[["ACS101Lab","P",["Ms. Shanu Verma(IT)","Mr. Manjeet(AI)"],"D-217A",""]],[["ACS101Lab","P",["Ms. Shanu Verma(IT)","Mr. Manjeet(AI)"],"D-217A",""]],[["AAS103D","L",["Dr. Sonu Bai"],"D-203",""]],[["LUNCH","X",[],"",""]],[["AAS102D","L",["Dr. Vaishali Singla"],"D-203",""]],[["AEC101A","L",["Ms. Ranjana Kumari"],"D-203",""]],[["AME101A","L",["Mr. Nagesh Kumar Srivastava"],"D-203",""]],[]],[[["AAS103D","L",["Dr. Sonu Bai"],"D-209",""]],[["AME101A","L",["Mr. Nagesh Kumar Srivastava"],"D-209",""]],[["AEC101A","L",["Ms. Ranjana Kumari"],"D-209",""]],[["AAS102D","L",["Dr. Vaishali Singla"],"D-209",""]],[["AAS103D","L",["Dr. Sonu Bai"],"D-209",""]],[["LUNCH","X",[],"",""]],[["AAS105","L",["Ms. Ayushi Saini"],"D-203",""]],[["ACS101","L",["Ms. Shanu Verma(IT)"],"D-203",""]],[["AEC151A","P",["Ms. Ranjana Kumari","Dr. Shalini Vardhan"],"B-206","2"]],[["AEC151A","P",["Ms. Ranjana Kumari","Dr. Shalini Vardhan"],"B-206","2"]]],[[["ACS101","L",["Ms. Shanu Verma(IT)"],"D-210",""]],[["AAS102D","L",["Dr. Vaishali Singla"],"D-210",""]],[["AAS102D","L",["Dr. Vaishali Singla"],"D-210",""]],[["LUNCH","X",[],"",""]],[["AAS105","L",["Ms. Ayushi Saini"],"D-203",""]],[["AAC101","L",["Dr. Leena Singh"],"D-211",""]],[["AAS103D","L",["Dr. Sonu Bai"],"D-211",""]],[["AEC101A","L",["Ms. Ranjana Kumari"],"D-211",""]],[["AME101A","L",["Mr. Nagesh Kumar Srivastava"],"D-211",""]],[]]],"EC-A":[[[["ACS101","L",["Mr. Milan Mondal"],"D-405",""]],[["AAS105","L",["Ms. Neha Verma"],"D-405",""]],[],[["LUNCH","X",[],"",""]],[["AME101A","L",["Dr. Anil Kumar Shrivastava"],"D-405",""]],[["AAS103C","L",["Dr. Pratap Kumar"],"D-405",""]],[["AAS102C","L",["Dr. Shelly Kujur"],"D-405",""]],[["AEC101A","L",["Dr. Devraj"],"D-405",""]],[["AEC151A","P",["Dr. Devraj","Dr. Himanshu Chhabra"],"B-306","2"]],[["AEC151A","P",["Dr. Devraj","Dr. Himanshu Chhabra"],"B-306","2"]]],[[["AAS102C","L",["Dr. Shelly Kujur"],"D-404",""]],[["AME101A","L",["Dr. Anil Kumar Shrivastava"],"D-404",""]],[["ACS101","L",["Mr. Milan Mondal"],"D-404",""]],[["AAS103C","L",["Dr. Pratap Kumar"],"D-404",""]],[["AEC101A","L",["Dr. Devraj"],"D-404",""]],[["LUNCH","X",[],"",""]],[["AEC151A","P",["Dr. Devraj","Mr. Anil Kr Pandey"],"B-306","1"]],[["AEC151A","P",["Dr. Devraj","Mr. Anil Kr Pandey"],"B-306","1"]],[["AAS103C","L",["Dr. Pratap Kumar"],"D-405",""]],[]],[[["AAC101","L",["Dr. Leena Singh"],"D-404",""]],[["AME101A","L",["Dr. Anil Kumar Shrivastava"],"D-404",""]],[["AEC101A","L",["Dr. Devraj"],"D-404",""]],[["LUNCH","X",[],"",""]],[["AAS103C","L",["Dr. Pratap Kumar"],"D-404",""]],[["AAS105","L",["Ms. Neha Verma"],"D-404",""]],[["AAS102C","L",["Dr. Shelly Kujur"],"D-404",""]],[],[["ACS101Lab","P",["Mr. Milan Mondal","Dr. Rabel Gaharoy"],"D-217A",""]],[["ACS101Lab","P",["Mr. Milan Mondal","Dr. Rabel Gaharoy"],"D-217A",""]]],[[["AAS102C","L",["Dr. Shelly Kujur"],"D-404",""]],[["AME101A","L",["Dr. Anil Kumar Shrivastava"],"D-404",""]],[["AAS105","L",["Ms. Neha Verma"],"D-404",""]],[["LUNCH","X",[],"",""]],[["AID151","P",["Dr. Anil Kumar Shrivastava","Mr. Kanhaiya Kumar","Ms. Divya Joshi"],"W-001",""]],[["AID151","P",["Dr. Anil Kumar Shrivastava","Mr. Kanhaiya Kumar","Ms. Divya Joshi"],"W-001",""]],[["AID151","P",["Dr. Anil Kumar Shrivastava","Mr. Kanhaiya Kumar","Ms. Divya Joshi"],"W-001",""]],[["AEC101A","L",["Dr. Devraj"],"D-404",""]],[["AAS103C","L",["Dr. Pratap Kumar"],"D-404",""]],[]],[[["AAS102C","L",["Dr. Shelly Kujur"],"D-405",""]],[["AAC101","L",["Dr. Leena Singh"],"D-405",""]],[["AAS152C","P",["Dr. Shelly Kujur","Dr. Smriti Tripathi","Dr. Smriti Dwivedi"],"D-103",""]],[["AAS152C","P",["Dr. Shelly Kujur","Dr. Smriti Tripathi","Dr. Smriti Dwivedi"],"D-103",""]],[["LUNCH","X",[],"",""]],[["AAS102C","L",["Dr. Shelly Kujur"],"D-404",""]],[["AEC101A","L",["Dr. Devraj"],"D-404",""]],[["AME101A","L",["Dr. Anil Kumar Shrivastava"],"D-404",""]],[["AAS103C","L",["Dr. Pratap Kumar"],"D-404",""]],[]]],"EC-ACT":[[[["AAS102C","L",["Dr. Shelly Kujur"],"D-404",""]],[["AAS102C","L",["Dr. Shelly Kujur"],"D-404",""]],[["AME101A","L",["Dr. Niranjan Sahoo"],"D-404",""]],[["AAS103C","L",["Dr. Sonu Bai"],"D-404",""]],[["AEC101A","L",["Dr. Himanshu Chhabra"],"D-404",""]],[["LUNCH","X",[],"",""]],[["AEC151A","P",["Dr. Himanshu Chhabra","Mr. Anil Kr Pandey"],"B-206","1"]],[["AEC151A","P",["Dr. Himanshu Chhabra","Mr. Anil Kr Pandey"],"B-206","1"]],[["AAS105","L",["Dr. M.S.Sharma"],"D-405",""]],[]],[[["AAS103C","L",["Dr. Sonu Bai"],"D-405",""]],[["AAS103C","L",["Dr. Sonu Bai"],"D-405",""]],[["ACS101","L",["Mr. Rohit Kumar (AIML)"],"D-405",""]],[["AME101A","L",["Dr. Niranjan Sahoo"],"D-405",""]],[["AAS102C","L",["Dr. Shelly Kujur"],"D-405",""]],[["LUNCH","X",[],"",""]],[["AEC101A","L",["Dr. Himanshu Chhabra"],"D-405",""]],[["AAS105","L",["Dr. M.S.Sharma"],"D-405",""]],[["AEC151A","P",["Dr. Himanshu Chhabra","Ms. Ranjana Kumari"],"B-206","2"]],[["AEC151A","P",["Dr. Himanshu Chhabra","Ms. Ranjana Kumari"],"B-206","2"]]],[[["AAS102C","L",["Dr. Shelly Kujur"],"D-410",""]],[["AAC101","L",["Dr. Prama Bhattacherjee"],"D-410",""]],[["AAS103C","L",["Dr. Sonu Bai"],"D-410",""]],[["AME101A","L",["Dr. Niranjan Sahoo"],"D-410",""]],[["LUNCH","X",[],"",""]],[["AEC101A","L",["Dr. Himanshu Chhabra"],"D-405",""]],[["ACS101Lab","P",["Mr. Rohit Kumar (AIML)","Mr. Kundan(AI)"],"D-217A",""]],[["ACS101Lab","P",["Mr. Rohit Kumar (AIML)","Mr. Kundan(AI)"],"D-217A",""]],[],[]],[[["AAS105","L",["Dr. M.S.Sharma"],"D-405",""]],[["AEC101A","L",["Dr. Himanshu Chhabra"],"D-405",""]],[["AAS152C","P",["Dr. Shelly Kujur","Dr. Prama Bhattacherjee","Dr. Monika Malik"],"D-103",""]],[["AAS152C","P",["Dr. Shelly Kujur","Dr. Prama Bhattacherjee","Dr. Monika Malik"],"D-103",""]],[["LUNCH","X",[],"",""]],[["AAC101","L",["Dr. Prama Bhattacherjee"],"D-405",""]],[["AME101A","L",["Dr. Niranjan Sahoo"],"D-405",""]],[["AAS102C","L",["Dr. Shelly Kujur"],"D-405",""]],[["AAS103C","L",["Dr. Sonu Bai"],"D-405",""]],[]],[[["AID151","P",["Dr. Niranjan Sahoo","Mr. Nitesh Kr Singh","Mr. Milan Mondal"],"W-001",""]],[["AID151","P",["Dr. Niranjan Sahoo","Mr. Nitesh Kr Singh","Mr. Milan Mondal"],"W-001",""]],[["AID151","P",["Dr. Niranjan Sahoo","Mr. Nitesh Kr Singh","Mr. Milan Mondal"],"W-001",""]],[["AAS103C","L",["Dr. Sonu Bai"],"D-405",""]],[["LUNCH","X",[],"",""]],[["AME101A","L",["Dr. Niranjan Sahoo"],"D-410",""]],[["AEC101A","L",["Dr. Himanshu Chhabra"],"D-410",""]],[["AAS102C","L",["Dr. Shelly Kujur"],"D-410",""]],[["ACS101","L",["Mr. Rohit Kumar (AIML)"],"D-410",""]],[]]],"EC-B":[[[["AAS152C","P",["Dr. Smriti Tripathi","Dr. Apoorva Malik","Dr. Prama Bhattacherjee"],"D-103",""]],[["AAS152C","P",["Dr. Smriti Tripathi","Dr. Apoorva Malik","Dr. Prama Bhattacherjee"],"D-103",""]],[["AAS105","L",["Dr. Saru Sachdeva"],"D-405",""]],[["ACS101","L",["Dr. Rabel Gaharoy"],"D-405",""]],[["LUNCH","X",[],"",""]],[["AEC101A","L",["Dr. Shalini Vardhan"],"D-410",""]],[["AAS103C","L",["Dr. Sunil Kumar"],"D-410",""]],[["AAS102C","L",["Dr. Smriti Tripathi"],"D-410",""]],[["AME101A","L",["Dr. Ashok Kumar Singh"],"D-410",""]],[]],[[["AME101A","L",["Dr. Ashok Kumar Singh"],"D-410",""]],[["AAC101","L",["Dr. Leena Singh"],"D-410",""]],[["AAS103C","L",["Dr. Sunil Kumar"],"D-410",""]],[["LUNCH","X",[],"",""]],[["AID151","P",["Dr. Ashok Kumar Singh","Mr. Chandan Kumar","Ms. Divya Joshi"],"W-001",""]],[["AID151","P",["Dr. Ashok Kumar Singh","Mr. Chandan Kumar","Ms. Divya Joshi"],"W-001",""]],[["AID151","P",["Dr. Ashok Kumar Singh","Mr. Chandan Kumar","Ms. Divya Joshi"],"W-001",""]],[["AAS102C","L",["Dr. Smriti Tripathi"],"D-410",""]],[["AEC101A","L",["Dr. Shalini Vardhan"],"D-410",""]],[]],[[["AEC101A","L",["Dr. Shalini Vardhan"],"D-405",""]],[["AME101A","L",["Dr. Ashok Kumar Singh"],"D-405",""]],[["AAS102C","L",["Dr. Smriti Tripathi"],"D-405",""]],[["AAC101","L",["Dr. Leena Singh"],"D-405",""]],[["AAS103C","L",["Dr. Sunil Kumar"],"D-405",""]],[["LUNCH","X",[],"",""]],[["AAS103C","L",["Dr. Sunil Kumar"],"D-405",""]],[["AAS102C","L",["Dr. Smriti Tripathi"],"D-405",""]],[["AAS105","L",["Dr. Saru Sachdeva"],"D-405",""]],[]],[[["AEC151A","P",["Mr. Mukesh Chauhan","Dr. Devraj"],"B-206","2"]],[["AEC151A","P",["Mr. Mukesh Chauhan","Dr. Devraj"],"B-206","2"]],[["AAS102C","L",["Dr. Smriti Tripathi"],"D-405",""]],[["AME101A","L",["Dr. Ashok Kumar Singh"],"D-405",""]],[["AEC101A","L",["Dr. Shalini Vardhan"],"D-405",""]],[["LUNCH","X",[],"",""]],[["AEC151A","P",["Mr. Amit Kesarwani","Mr. Mukesh Chauhan"],"B-206","1"]],[["AEC151A","P",["Mr. Amit Kesarwani","Mr. Mukesh Chauhan"],"B-206","1"]],[["AAS103C","L",["Dr. Sunil Kumar"],"D-410",""]],[]],[[["ACS101Lab","P",["Dr. Rabel Gaharoy","Mr. Sunil Kr Yadav(IT)"],"D-217A",""]],[["ACS101Lab","P",["Dr. Rabel Gaharoy","Mr. Sunil Kr Yadav(IT)"],"D-217A",""]],[["AEC101A","L",["Dr. Shalini Vardhan"],"D-405",""]],[["LUNCH","X",[],"",""]],[["AAS102C","L",["Dr. Smriti Tripathi"],"D-405",""]],[["AAS105","L",["Dr. Saru Sachdeva"],"D-405",""]],[["AME101A","L",["Dr. Ashok Kumar Singh"],"D-405",""]],[["ACS101","L",["Dr. Rabel Gaharoy"],"D-405",""]],[["AAS103C","L",["Dr. Sunil Kumar"],"D-405",""]],[]]],"EC-C":[[[["AAS102C","L",["Dr. Mrinmoy Chini"],"D-410",""]],[["AAS103C","L",["Dr. Sonu Bai"],"D-410",""]],[["AAS105","L",["Dr. R.N. Mahto"],"D-410",""]],[["AME101A","L",["Dr. Brijesh Verma"],"D-410",""]],[["AEC101A","L",["Mr. Amit Kesarwani"],"D-410",""]],[["LUNCH","X",[],"",""]],[["AAS152C","P",["Dr. Mrinmoy Chini","Dr. Apoorva Malik","Dr. Prama Bhattacherjee"],"D-103",""]],[["AAS152C","P",["Dr. Mrinmoy Chini","Dr. Apoorva Malik","Dr. Prama Bhattacherjee"],"D-103",""]],[["AAC101","L",["Dr. Leena Singh"],"D-402",""]],[]],[[["AEC151A","P",["Dr. Shalini Vardhan","Dr. Amit Singh"],"B-206","1"]],[["AEC151A","P",["Dr. Shalini Vardhan","Dr. Amit Singh"],"B-206","1"]],[],[["LUNCH","X",[],"",""]],[["AME101A","L",["Dr. Brijesh Verma"],"D-410",""]],[["AEC101A","L",["Mr. Amit Kesarwani"],"D-410",""]],[["AAS102C","L",["Dr. Mrinmoy Chini"],"D-410",""]],[["AAS103C","L",["Dr. Sonu Bai"],"D-401",""]],[["AAC101","L",["Dr. Leena Singh"],"D-401",""]],[]],[[["AID151","P",["Mr. Nausad Khan","Mr. Ravindra Kr Yadav","Ms Shivani"],"W-001",""]],[["AID151","P",["Mr. Nausad Khan","Mr. Ravindra Kr Yadav","Ms Shivani"],"W-001",""]],[["AID151","P",["Mr. Nausad Khan","Mr. Ravindra Kr Yadav","Ms Shivani"],"W-001",""]],[["LUNCH","X",[],"",""]],[["AEC101A","L",["Mr. Amit Kesarwani"],"D-410",""]],[["AAS105","L",["Dr. R.N. Mahto"],"D-410",""]],[["AAS102C","L",["Dr. Mrinmoy Chini"],"D-410",""]],[["AAS103C","L",["Dr. Sonu Bai"],"D-410",""]],[["AME101A","L",["Dr. Brijesh Verma"],"D-410",""]],[]],[[["AEC101A","L",["Mr. Amit Kesarwani"],"D-410",""]],[["AME101A","L",["Dr. Brijesh Verma"],"D-410",""]],[["ACS101","L",["Mr. Mriganka Das (DS)"],"D-410",""]],[["AAS102C","L",["Dr. Mrinmoy Chini"],"D-410",""]],[["LUNCH","X",[],"",""]],[["AAS105","L",["Dr. R.N. Mahto"],"D-410",""]],[["AAS103C","L",["Dr. Sonu Bai"],"D-410",""]],[["AAS102C","L",["Dr. Mrinmoy Chini"],"D-410",""]],[["ACS101Lab","P",["Mr. Mriganka Das (DS)","Mr. Sunil Kr Yadav(IT)"],"D-217A",""]],[["ACS101Lab","P",["Mr. Mriganka Das (DS)","Mr. Sunil Kr Yadav(IT)"],"D-217A",""]]],[[["AAS103C","L",["Dr. Sonu Bai"],"D-410",""]],[["AAS103C","L",["Dr. Sonu Bai"],"D-410",""]],[["AEC101A","L",["Mr. Amit Kesarwani"],"D-410",""]],[["AAS102C","L",["Dr. Mrinmoy Chini"],"D-410",""]],[["ACS101","L",["Mr. Mriganka Das (DS)"],"D-410",""]],[["LUNCH","X",[],"",""]],[["AEC151A","P",["Mr. Atul Kumar","Mr. Amit Kesarwani"],"B-206","2"]],[["AEC151A","P",["Mr. Atul Kumar","Mr. Amit Kesarwani"],"B-206","2"]],[["AME101A","L",["Dr. Brijesh Verma"],"D-401",""]],[]]],"EE":[[[["AEC101A","L",["Mr. Anil Kr Pandey"],"D-208",""]],[["AME101A","L",["Mr. Amit Kumar Richhariya"],"D-208",""]],[["AAS103C","L",["Dr. R K Pandey"],"D-208",""]],[["AAS102C","L",["Dr. Apoorva Malik"],"D-208",""]],[["AAS102C","L",["Dr. Apoorva Malik"],"D-208",""]],[["LUNCH","X",[],"",""]],[["AAS103C","L",["Dr. R K Pandey"],"D-208",""]],[["ACS101","L",["Mr. Manam Azam"],"D-208",""]],[["AAC101","L",["Dr. Vikas"],"D-208",""]],[]],[[["AAS152C","P",["Dr. Apoorva Malik","Dr. Mrinmoy Chini","Dr. Prama Bhattacherjee"],"D-103",""]],[["AAS152C","P",["Dr. Apoorva Malik","Dr. Mrinmoy Chini","Dr. Prama Bhattacherjee"],"D-103",""]],[["AEC151A","P",["Mr. Anil Kr Pandey","Mr. Mukesh Chauhan"],"B-306","2"]],[["AEC151A","P",["Mr. Anil Kr Pandey","Mr. Mukesh Chauhan"],"B-306","2"]],[["LUNCH","X",[],"",""]],[["AAS102C","L",["Dr. Apoorva Malik"],"D-208",""]],[["AME101A","L",["Mr. Amit Kumar Richhariya"],"D-208",""]],[["AAS103C","L",["Dr. R K Pandey"],"D-208",""]],[["AEC101A","L",["Mr. Anil Kr Pandey"],"D-208",""]],[]],[[["AEC101A","L",["Mr. Anil Kr Pandey"],"D-208",""]],[["AME101A","L",["Mr. Amit Kumar Richhariya"],"D-208",""]],[["AAS103C","L",["Dr. R K Pandey"],"D-208",""]],[["LUNCH","X",[],"",""]],[["ACS101Lab","P",["Mr. Manam Azam","Mr. Mriganka Das (DS)"],"D-217A",""]],[["ACS101Lab","P",["Mr. Manam Azam","Mr. Mriganka Das (DS)"],"D-217A",""]],[["AAC101","L",["Dr. Vikas"],"D-208",""]],[["AAS102C","L",["Dr. Apoorva Malik"],"D-208",""]],[["AAS105","L",["Ms. Pinky Adhikari"],"D-208",""]],[]],[[["ACS101","L",["Mr. Manam Azam"],"D-208",""]],[["AME101A","L",["Mr. Amit Kumar Richhariya"],"D-208",""]],[["AAS105","L",["Ms. Pinky Adhikari"],"D-208",""]],[["LUNCH","X",[],"",""]],[["AEC151A","P",["Mr. Anil Kr Pandey","Mr. Bhola Nath Gupta"],"B-206","1"]],[["AEC151A","P",["Mr. Anil Kr Pandey","Mr. Bhola Nath Gupta"],"B-206","1"]],[["AAS102C","L",["Dr. Apoorva Malik"],"D-208",""]],[["AEC101A","L",["Mr. Anil Kr Pandey"],"D-208",""]],[["AAS103C","L",["Dr. R K Pandey"],"D-208",""]],[]],[[["AAS103C","L",["Dr. R K Pandey"],"D-208",""]],[["AME101A","L",["Mr. Amit Kumar Richhariya"],"D-208",""]],[["AAS102C","L",["Dr. Apoorva Malik"],"D-208",""]],[["LUNCH","X",[],"",""]],[["AID151","P",["Mr. Amit Kumar Richhariya","Mr. Anil Kr Pandey","Mr. Manam Azam"],"W-001",""]],[["AID151","P",["Mr. Amit Kumar Richhariya","Mr. Anil Kr Pandey","Mr. Manam Azam"],"W-001",""]],[["AID151","P",["Mr. Amit Kumar Richhariya","Mr. Anil Kr Pandey","Mr. Manam Azam"],"W-001",""]],[["AEC101A","L",["Mr. Anil Kr Pandey"],"D-208",""]],[["AAS105","L",["Ms. Pinky Adhikari"],"D-208",""]],[]]],"EEE":[[[["AAS103C","L",["Dr. Pradeep Kumar"],"D-204",""]],[["AAC101","L",["Dr. Mrinmoy Chini"],"D-204",""]],[["AAS102C","L",["Dr. Prama Bhattacherjee"],"D-204",""]],[["LUNCH","X",[],"",""]],[["AEC151A","P",["Dr. Ravi","Dr. Amit Singh"],"B-206","1"]],[["AEC151A","P",["Dr. Ravi","Dr. Amit Singh"],"B-206","1"]],[["AAS105","L",["Mr. Vishlesh Singh"],"D-204",""]],[["AEC101A","L",["Dr. Ravi"],"D-204",""]],[["AME101A","L",["Mr. Nausad Khan"],"D-204",""]],[]],[[["AAS103C","L",["Dr. Pradeep Kumar"],"D-204",""]],[["AME101A","L",["Mr. Nausad Khan"],"D-204",""]],[["AAS102C","L",["Dr. Prama Bhattacherjee"],"D-204",""]],[["AEC101A","L",["Dr. Ravi"],"D-204",""]],[["LUNCH","X",[],"",""]],[["AEC151A","P",["Dr. Ravi","Mr. Atul Kumar"],"B-206","2"]],[["AEC151A","P",["Dr. Ravi","Mr. Atul Kumar"],"B-206","2"]],[["AAS152C","P",["Dr. Prama Bhattacherjee","Dr. Apoorva Malik","Dr. Vikas"],"D-103",""]],[["AAS152C","P",["Dr. Prama Bhattacherjee","Dr. Apoorva Malik","Dr. Vikas"],"D-103",""]],[]],[[["AEC101A","L",["Dr. Ravi"],"D-204",""]],[["AAS105","L",["Mr. Vishlesh Singh"],"D-204",""]],[["AAS103C","L",["Dr. Pradeep Kumar"],"D-204",""]],[["LUNCH","X",[],"",""]],[["AID151","P",["Dr. Brijesh Verma","Mr. Mukesh Chauhan","Mr. Vipin Yadav"],"W-001",""]],[["AID151","P",["Dr. Brijesh Verma","Mr. Mukesh Chauhan","Mr. Vipin Yadav"],"W-001",""]],[["AID151","P",["Dr. Brijesh Verma","Mr. Mukesh Chauhan","Mr. Vipin Yadav"],"W-001",""]],[["AAS102C","L",["Dr. Prama Bhattacherjee"],"D-204",""]],[["AME101A","L",["Mr. Nausad Khan"],"D-204",""]],[]],[[["ACS101","L",["Ms Shivani"],"D-204",""]],[["AAS103C","L",["Dr. Pradeep Kumar"],"D-204",""]],[["AEC101A","L",["Dr. Ravi"],"D-204",""]],[["LUNCH","X",[],"",""]],[["ACS101Lab","P",["Ms Shivani","Ms. Jyoti Kumari(AIML)"],"D-217A",""]],[["ACS101Lab","P",["Ms Shivani","Ms. Jyoti Kumari(AIML)"],"D-217A",""]],[["AAS105","L",["Mr. Vishlesh Singh"],"D-204",""]],[["AME101A","L",["Mr. Nausad Khan"],"D-204",""]],[["AAS102C","L",["Dr. Prama Bhattacherjee"],"D-204",""]],[]],[[["AAC101","L",["Dr. Mrinmoy Chini"],"D-204",""]],[["AEC101A","L",["Dr. Ravi"],"D-204",""]],[["AME101A","L",["Mr. Nausad Khan"],"D-204",""]],[["LUNCH","X",[],"",""]],[["ACS101","L",["Ms Shivani"],"D-204",""]],[["AAS103C","L",["Dr. Pradeep Kumar"],"D-204",""]],[["AAS103C","L",["Dr. Pradeep Kumar"],"D-204",""]],[["AAS102C","L",["Dr. Prama Bhattacherjee"],"D-204",""]],[["AAS102C","L",["Dr. Prama Bhattacherjee"],"D-204",""]],[]]],"EL-VLSI":[[[["ACS101Lab","P",["Mr. Kundan(AI)","Mr. Sunil Kr Yadav(IT)"],"D-217A",""]],[["ACS101Lab","P",["Mr. Kundan(AI)","Mr. Sunil Kr Yadav(IT)"],"D-217A",""]],[["AEC101A","L",["Mr. Atul Kumar"],"D-205",""]],[["LUNCH","X",[],"",""]],[["AAS103C","L",["Dr. Manju Kashyap"],"D-402",""]],[["AAS105","L",["Ms. Pinky Adhikari"],"D-402",""]],[["AEC101A","L",["Mr. Atul Kumar"],"D-402",""]],[["AAS102C","L",["Dr. Vikas"],"D-402",""]],[["AME101A","L",["Mrs. Rashmi Maheshwari"],"D-403",""]],[]],[[["AAS102C","L",["Dr. Vikas"],"D-401",""]],[["AAS102C","L",["Dr. Vikas"],"D-401",""]],[["AAS103C","L",["Dr. Manju Kashyap"],"D-401",""]],[["LUNCH","X",[],"",""]],[],[["AAS105","L",["Ms. Pinky Adhikari"],"D-401",""]],[["AME101A","L",["Mrs. Rashmi Maheshwari"],"D-401",""]],[["AID151","P",["Mr. Amit Kumar Richhariya","Mr. Vinod Kumar","Mr. Vipin Yadav"],"W-001",""]],[["AID151","P",["Mr. Amit Kumar Richhariya","Mr. Vinod Kumar","Mr. Vipin Yadav"],"W-001",""]],[["AID151","P",["Mr. Amit Kumar Richhariya","Mr. Vinod Kumar","Mr. Vipin Yadav"],"W-001",""]]],[[["AAS102C","L",["Dr. Vikas"],"D-401",""]],[["AAS103C","L",["Dr. Manju Kashyap"],"D-401",""]],[["AEC151A","P",["Mr. Atul Kumar","Mr. Anil Kr Pandey"],"B-206","1"]],[["AEC151A","P",["Mr. Atul Kumar","Mr. Anil Kr Pandey"],"B-206","1"]],[["LUNCH","X",[],"",""]],[["AAS103C","L",["Dr. Manju Kashyap"],"D-401",""]],[["AEC101A","L",["Mr. Atul Kumar"],"D-401",""]],[["AME101A","L",["Mrs. Rashmi Maheshwari"],"D-401",""]],[["AEC151A","P",["Mr. Amit Kesarwani","Mr. Atul Kumar"],"B-206","2"]],[["AEC151A","P",["Mr. Amit Kesarwani","Mr. Atul Kumar"],"B-206","2"]]],[[["ACS101","L",["Mr. Kundan(AI)"],"D-401",""]],[["AAS105","L",["Ms. Pinky Adhikari"],"D-401",""]],[["AAC101","L",["Dr. Apoorva Malik"],"D-403",""]],[["AAS102C","L",["Dr. Vikas"],"D-403",""]],[["AME101A","L",["Mrs. Rashmi Maheshwari"],"D-403",""]],[["LUNCH","X",[],"",""]],[],[["AAS103C","L",["Dr. Manju Kashyap"],"D-402",""]],[["AEC101A","L",["Mr. Atul Kumar"],"D-402",""]],[]],[[["ACS101","L",["Mr. Kundan(AI)"],"D-403",""]],[["AEC101A","L",["Mr. Atul Kumar"],"D-403",""]],[["AAS103C","L",["Dr. Manju Kashyap"],"D-403",""]],[["AAS102C","L",["Dr. Vikas"],"D-403",""]],[["AME101A","L",["Mrs. Rashmi Maheshwari"],"D-403",""]],[["LUNCH","X",[],"",""]],[["AAS152C","P",["Dr. Vikas","Dr. Mrinmoy Chini","Dr. Smriti Tripathi"],"D-103",""]],[["AAS152C","P",["Dr. Vikas","Dr. Mrinmoy Chini","Dr. Smriti Tripathi"],"D-103",""]],[["AAC101","L",["Dr. Apoorva Malik"],"D-403",""]],[]]],"IT-A":[[[["ACS101","L",["Mr. Ujjal Chanda(DS)"],"D-205",""]],[["AAS103D","L",["Dr. Nitish Kumar"],"D-205",""]],[["AAS152D","P",["Dr. Monika Malik","Dr. Smriti Dwivedi","Dr. Vikas"],"D-103",""]],[["AAS152D","P",["Dr. Monika Malik","Dr. Smriti Dwivedi","Dr. Vikas"],"D-103",""]],[["LUNCH","X",[],"",""]],[["AAC101","L",["Dr. Vikas"],"D-209",""]],[["AME101A","L",["Dr. Akhileshwar Nirala"],"D-209",""]],[["AEC101A","L",["Dr. Shalini Vardhan"],"D-209",""]],[["AAS102D","L",["Dr. Monika Malik"],"D-209",""]],[]],[[["AME101A","L",["Dr. Akhileshwar Nirala"],"D-205",""]],[["AAS102D","L",["Dr. Monika Malik"],"D-205",""]],[["AAS102D","L",["Dr. Monika Malik"],"D-205",""]],[["LUNCH","X",[],"",""]],[["ACS101Lab","P",["Mr. Ujjal Chanda(DS)","Mr. Rohit Kumar (AIML)"],"D-217A",""]],[["ACS101Lab","P",["Mr. Ujjal Chanda(DS)","Mr. Rohit Kumar (AIML)"],"D-217A",""]],[["AEC101A","L",["Dr. Shalini Vardhan"],"D-209",""]],[["AAS105","L",["Dr. Shashi Sikriwal"],"D-209",""]],[["AAS103D","L",["Dr. Nitish Kumar"],"D-209",""]],[]],[[["AAS102D","L",["Dr. Monika Malik"],"D-210",""]],[["AAS103D","L",["Dr. Nitish Kumar"],"D-210",""]],[["ACS101","L",["Mr. Ujjal Chanda(DS)"],"D-210",""]],[["AAS103D","L",["Dr. Nitish Kumar"],"D-210",""]],[["LUNCH","X",[],"",""]],[["AEC101A","L",["Dr. Shalini Vardhan"],"D-209",""]],[["AME101A","L",["Dr. Akhileshwar Nirala"],"D-209",""]],[["AAS105","L",["Dr. Shashi Sikriwal"],"D-209",""]],[],[]],[[["AAC101","L",["Dr. Vikas"],"D-210",""]],[["AAS103D","L",["Dr. Nitish Kumar"],"D-210",""]],[["AEC101A","L",["Dr. Shalini Vardhan"],"D-210",""]],[["AAS105","L",["Dr. Shashi Sikriwal"],"D-210",""]],[["LUNCH","X",[],"",""]],[["AAS102D","L",["Dr. Monika Malik"],"D-209",""]],[["AME101A","L",["Dr. Akhileshwar Nirala"],"D-209",""]],[["AID151","P",["Dr. Akhileshwar Nirala","Mr. Bhola Nath Gupta","Mr. Milan Mondal"],"W-001",""]],[["AID151","P",["Dr. Akhileshwar Nirala","Mr. Bhola Nath Gupta","Mr. Milan Mondal"],"W-001",""]],[["AID151","P",["Dr. Akhileshwar Nirala","Mr. Bhola Nath Gupta","Mr. Milan Mondal"],"W-001",""]]],[[["AEC151A","P",["Dr. Amit Singh","Dr. Devraj"],"B-206","2"]],[["AEC151A","P",["Dr. Amit Singh","Dr. Devraj"],"B-206","2"]],[["AAS102D","L",["Dr. Monika Malik"],"D-205",""]],[["AEC151A","P",["Mr. Amit Kesarwani","Dr. Shalini Vardhan"],"B-206","1"]],[["AEC151A","P",["Mr. Amit Kesarwani","Dr. Shalini Vardhan"],"B-206","1"]],[["LUNCH","X",[],"",""]],[["AAS103D","L",["Dr. Nitish Kumar"],"D-209",""]],[["AME101A","L",["Dr. Akhileshwar Nirala"],"D-209",""]],[["AEC101A","L",["Dr. Shalini Vardhan"],"D-209",""]],[]]],"IT-B":[[[["AEC151A","P",["Dr. Shalini Vardhan","Mr. Bhola Nath Gupta"],"B-206","1"],["AEC151A","P",["Mr. Amit Kesarwani","Ms. Ranjana Kumari"],"B-306","2"]],[["AEC151A","P",["Dr. Shalini Vardhan","Mr. Bhola Nath Gupta"],"B-206","1"],["AEC151A","P",["Mr. Amit Kesarwani","Ms. Ranjana Kumari"],"B-306","2"]],[["AAS103D","L",["Dr. Dushyant Kumar"],"D-308",""]],[["ACS101","L",["Mr. Sunil Kr Yadav(IT)"],"D-308",""]],[["LUNCH","X",[],"",""]],[["AEC101A","L",["Dr. Devraj"],"D-309",""]],[["AAS105","L",["Ms. Ayushi Saini"],"D-309",""]],[["AAS102D","L",["Dr. Smriti Dwivedi"],"D-309",""]],[["AME101A","L",["Dr. Anil Kumar Sethi"],"D-309",""]],[]],[[["AEC101A","L",["Dr. Devraj"],"D-310",""]],[["AAS105","L",["Ms. Ayushi Saini"],"D-310",""]],[["AAS102D","L",["Dr. Smriti Dwivedi"],"D-310",""]],[["LUNCH","X",[],"",""]],[["AAS102D","L",["Dr. Smriti Dwivedi"],"D-308",""]],[["AAS103D","L",["Dr. Dushyant Kumar"],"D-308",""]],[],[["AME101A","L",["Dr. Anil Kumar Sethi"],"D-308",""]],[["ACS101Lab","P",["Mr. Sunil Kr Yadav(IT)","Mr. Arshad Khan (CS)"],"D-217A",""]],[["ACS101Lab","P",["Mr. Sunil Kr Yadav(IT)","Mr. Arshad Khan (CS)"],"D-217A",""]]],[[["AEC101A","L",["Dr. Devraj"],"D-308",""]],[["AAS103D","L",["Dr. Dushyant Kumar"],"D-308",""]],[["AAS102D","L",["Dr. Smriti Dwivedi"],"D-308",""]],[["LUNCH","X",[],"",""]],[["AAC101","L",["Dr. Mrinmoy Chini"],"D-309",""]],[["AME101A","L",["Dr. Anil Kumar Sethi"],"D-309",""]],[["ACS101","L",["Mr. Sunil Kr Yadav(IT)"],"D-309",""]],[["AID151","P",["Dr. Niranjan Sahoo","Dr. Smruti Ranjan Jagadeb","Mr. Manjeet(AI)"],"W-001",""]],[["AID151","P",["Dr. Niranjan Sahoo","Dr. Smruti Ranjan Jagadeb","Mr. Manjeet(AI)"],"W-001",""]],[["AID151","P",["Dr. Niranjan Sahoo","Dr. Smruti Ranjan Jagadeb","Mr. Manjeet(AI)"],"W-001",""]]],[[["AAS102D","L",["Dr. Smriti Dwivedi"],"D-310",""]],[],[["AME101A","L",["Dr. Anil Kumar Sethi"],"D-310",""]],[["LUNCH","X",[],"",""]],[["AEC101A","L",["Dr. Devraj"],"D-310",""]],[["AAC101","L",["Dr. Mrinmoy Chini"],"D-310",""]],[],[["AAS103D","L",["Dr. Dushyant Kumar"],"D-310",""]],[["AAS103D","L",["Dr. Dushyant Kumar"],"D-310",""]],[]],[[["AAS152D","P",["Dr. Smriti Dwivedi","Dr. Vikas","Dr. Monika Malik"],"D-103",""]],[["AAS152D","P",["Dr. Smriti Dwivedi","Dr. Vikas","Dr. Monika Malik"],"D-103",""]],[],[["LUNCH","X",[],"",""]],[["AME101A","L",["Dr. Anil Kumar Sethi"],"D-310",""]],[["AAS102D","L",["Dr. Smriti Dwivedi"],"D-310",""]],[["AAS105","L",["Ms. Ayushi Saini"],"D-310",""]],[["AEC101A","L",["Dr. Devraj"],"D-309",""]],[["AAS103D","L",["Dr. Dushyant Kumar"],"D-309",""]],[]]],"ME":[[[["AAS104","L",["Dr. Ram Avtar"],"D-307",""]],[["AAI101","L",["Mr. Mriganka Das (DS)"],"D-307",""]],[["AEE101B","L",["Dr. Manoj Saini"],"D-307",""]],[["AAS101B","L",["Dr. Aman Preet"],"D-307",""]],[["LUNCH","X",[],"",""]],[["AEE151B","P",["Dr. Manoj Saini","Mr. Vinod Kumar"],"B-107","1"],["AAS151","P",["Dr. Aman Preet","Dr. Pankaj Pathania"],"D-304","2"]],[["AEE151B","P",["Dr. Manoj Saini","Mr. Vinod Kumar"],"B-107","1"],["AAS151","P",["Dr. Aman Preet","Dr. Pankaj Pathania"],"D-304","2"]],[["AAS103B","L",["Dr. Dushyant Kumar"],"D-307",""]],[],[]],[[["AAS101B","L",["Dr. Aman Preet"],"D-307",""]],[["AAS103B","L",["Dr. Dushyant Kumar"],"D-307",""]],[["AAS151","P",["Dr. Aman Preet","Dr. D Gaurav Singh"],"D-303","1"],["AEE151B","P",["Dr. Manoj Saini","Dr. Smruti Ranjan Jagadeb"],"B-107","2"]],[["AAS151","P",["Dr. Aman Preet","Dr. Gaurav Singh"],"D-303","1"],["AEE151B","P",["Dr. Manoj Saini","Dr. Smruti Ranjan Jagadeb"],"B-107","2"]],[["LUNCH","X",[],"",""]],[["ACS101","L",["Mr. Sunil Kr Yadav(IT)"],"D-307",""]],[["AEE101B","L",["Dr. Manoj Saini"],"D-307",""]],[["AAI101","L",["Mr. Mriganka Das (DS)"],"D-307",""]],[["AAS104","L",["Dr. Ram Avtar"],"D-307",""]],[]],[[["ACS101","L",["Mr. Sunil Kr Yadav(IT)"],"D-307",""]],[["AAS101B","L",["Dr. Aman Preet"],"D-307",""]],[["AEE101B","L",["Dr. Manoj Saini"],"D-307",""]],[["LUNCH","X",[],"",""]],[["AAS153","P",["Dr. Ram Avtar","Mr. Vishlesh Singh"],"D-118","1"],["ACE151B","P",["Mr. Nagesh Kumar Srivastava","Dr. Ashok Kumar Singh"],"D-316","2"]],[["AAS153","P",["Dr. Ram Avtar","Mr. Vishlesh Singh"],"D-118","1"],["ACE151B","P",["Mr. Nagesh Kumar Srivastava","Dr. Ashok Kumar Singh"],"D-316","2"]],[["ACE151B","P",["Mr. Nagesh Kumar Srivastava","Dr. Ashok Kumar Singh"],"D-316","2"]],[["AAS103B","L",["Dr. Dushyant Kumar"],"D-307",""]],[["AAI101","L",["Mr. Mriganka Das (DS)"],"D-307",""]],[]],[[["AAS103B","L",["Dr. Dushyant Kumar"],"D-307",""]],[["ACE151B","P",["Mr. Nausad Khan","Dr. Akhileshwar Nirala"],"D-317","1"],["AAS153","P",["Dr. Ram Avtar","Mr. Sunny Kumar (Eng)"],"D-117","2"]],[["ACE151B","P",["Mr. Nausad Khan","Dr. Akhileshwar Nirala"],"D-317","1"],["AAS153","P",["Dr. Ram Avtar","Mr. Sunny Kumar (Eng)"],"D-117","2"]],[["ACE151B","P",["Mr. Nausad Khan","Dr. Akhileshwar Nirala"],"D-317","1"]],[["LUNCH","X",[],"",""]],[["AAI101","L",["Mr. Mriganka Das (DS)"],"D-307",""]],[["AAS104","L",["Dr. Ram Avtar"],"D-307",""]],[["AEE101B","L",["Dr. Manoj Saini"],"D-307",""]],[["AAS101B","L",["Dr. Aman Preet"],"D-307",""]],[]],[[["AAS101B","L",["Dr. Aman Preet"],"D-307",""]],[["AAS101B","L",["Dr. Aman Preet"],"D-307",""]],[["AAS103B","L",["Dr. Dushyant Kumar"],"D-307",""]],[["LUNCH","X",[],"",""]],[["ACS101Lab","P",["Mr. Sunil Kr Yadav(IT)","Mr. Ujjal Chanda(DS)"],"D-217A",""]],[["ACS101Lab","P",["Mr. Sunil Kr Yadav(IT)","Mr. Ujjal Chanda(DS)"],"D-217A",""]],[["AAS103B","L",["Dr. Dushyant Kumar"],"D-307",""]],[["AAI101","L",["Mr. Mriganka Das (DS)"],"D-307",""]],[["AEE101B","L",["Dr. Manoj Saini"],"D-307",""]],[]]]},"sub":{"AEE101A":"Fundamentals of Electrical Engineering","AAI101":"Introduction to AI & Prompt Engineering","ACS101Lab":"Programming Language Lab","LUNCH":"Lunch","AAS103D":"Calculus and Linear Algebra","AAS101E":"Quantum Physics and Applications","ACE151E":"Computer- Aided Engineering Drawing Lab","AAS153":"Language Lab","ACS101":"Programming Language","AEE151A":"Electrical Engineering Lab","AAS151":"Applied Physics Lab","AAS104":"Introduction to Indian Knowledge System","AEE101B":"Fundamentals of Electrical Engineering","AAS101A":"Physics for Sustainable Structural Systems","AAS103A":"Differential Calculus and Linear Algebra","AEE151B":"Electrical Engineering Lab","ACE151A":"Computer-Aided Engineering Drawing Lab","AME101A":"Fundamentals of Mechanical Engineering","AEC101A":"Fundamentals of Electronics Engineering","AID151":"Innovation & Design Thinking Lab","AAS102D":"Applied Chemistry for Smart Systems","AAS105":"Professional Communication & Technical Writing","AEC151A":"Electronics Engineering Lab","AAC101":"Environment & Sustainability","AAS152D":"Applied Chemistry for Smart Systems Lab","AAS103C":"Differential Calculus and Linear Algebra","AAS102C":"Applied Chemistry for Emerging Electronics and Futuristic Devices","AAS152C":"Applied Chemistry for Emerging Electronics and Futuristic Devices Lab","AAS101B":"Physics of Materials","AAS103B":"Differential Calculus and Linear Algebra","ACE151B":"Computer-Aided Engineering Drawing Lab"}};
+const $=id=>document.getElementById(id);
+const D=['Monday','Tuesday','Wednesday','Thursday','Friday'],DS=['mon','tue','wed','thu','fri'];
+const TM=['09:00–09:50','09:50–10:40','10:45–11:35','11:35–12:25','12:25–13:15','13:15–14:05','14:05–14:55','15:00–15:50','15:50–16:40','16:40–17:30'];
+const ST=[540,590,645,695,745,795,845,900,950,1000];
+const GN=Object.keys(DATA.g),SUB=DATA.sub,SUB0={...DATA.sub},SUB_RESET=()=>{for(const k in SUB)delete SUB[k];Object.assign(SUB,SUB0)},ORIGINAL_GROUPS=[...Object.keys(DATA.g)];
+const S={view:'grp',g:'CS-A',tt:null,hist:[],chg:new Set()};
+const isL=e=>e[0]==='LUNCH';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const copy=o=>JSON.parse(JSON.stringify(o));
+const FAC=[...new Set(GN.flatMap(g=>DATA.g[g].flatMap(d=>d.flatMap(x=>x.flatMap(e=>e[2])))))].sort();
+const ROOMS=[...new Set(GN.flatMap(g=>DATA.g[g].flatMap(d=>d.flatMap(x=>x.map(e=>e[3])))))].filter(Boolean).sort(),ORIGINAL_ROOMS=[...new Set(ROOMS)];
+S.fac=FAC[0];S.room=ROOMS[0];
+function each(f){for(const g of GN)for(let d=0;d<5;d++)for(let s=0;s<10;s++)for(const e of S.tt[g][d][s])if(!isL(e))f(g,d,s,e)}
+function conf(){const m={};each((g,d,s,e)=>{const add=(t,k)=>{const key=d+'|'+s+'|'+t+'|'+k;(m[key]=m[key]||new Set()).add(g+'\0'+e[0]+e[3])};e[2].forEach(f=>{if(f!=='TBA')add('Teacher',f)});if(e[3])add('Room',e[3])});
+ const list=[],bad=new Set();for(const k in m)if(m[k].size>1){const[d,s,t,n]=k.split('|'),gs=[...m[k]].map(x=>x.split('\0')[0]);list.push(`${t} ${n}: ${D[d]} ${TM[s]} (${gs.join(' & ')})`);gs.forEach(g=>bad.add(g+d+s))}return{list,bad}}
+const hue=c=>{let h=0;for(const ch of c)h=(h*31+ch.charCodeAt(0))%360;return h};
+function ent(e,g,showG,bad,chg){if(isL(e))return'<div class="c lunch">🍽 Lunch break</div>';const h=hue(e[0]);
+ return`<div class="c${bad?' bad':''}${chg?' chg':''}" style="background:hsl(${h} 70% 50%/.18);border-color:hsl(${h} 65% 48%)">${e[4]?`<span class="b">Batch ${esc(e[4])}</span>`:''}${esc(e[0])} · ${esc(SUB[e[0]]||'')}<small>${esc(e[2].join(', '))}</small><small>📍 ${esc(e[3])}${showG?' · '+esc(g):''}</small></div>`}
+function cell(d,s,B){let out=[];
+ if(S.view==='grp')S.tt[S.g][d][s].forEach(e=>out.push(ent(e,S.g,0,B.has(S.g+d+s),S.chg.has(S.g+d+s))));
+ else GN.forEach(g=>S.tt[g][d][s].forEach(e=>{if(!isL(e)&&(S.view==='fac'?e[2].includes(S.fac):e[3]===S.room))out.push(ent(e,g,1,B.has(g+d+s),S.chg.has(g+d+s)))}));
+ return out.join('')||'<div class="c free">Free</div>'}
+function render(){const{list,bad}=conf();
+ $('title').textContent=S.view==='grp'?`Group ${S.g} · weekly timetable`:S.view==='fac'?`Faculty timetable · ${S.fac}`:`Room timetable · ${S.room}`;
+ let h='<table><thead><tr><th>Time</th>'+D.map(d=>`<th>${d}</th>`).join('')+'</tr></thead><tbody>';
+ TM.forEach((t,s)=>{h+=`<tr><td class="t">${t}</td>`;for(let d=0;d<5;d++)h+='<td>'+cell(d,s,bad)+'</td>';h+='</tr>'});
+ $('tt').innerHTML=h+'</tbody></table>';
+ $('status').innerHTML=list.length?`<span class="no">⚠ ${list.length} clash${list.length>1?'es':''}</span>`:'<span class="ok">✔ No teacher or room clashes</span>';
+ let n=0;if(S.view==='grp'){const c={};S.tt[S.g].forEach(r=>r.forEach(x=>x.forEach(e=>{if(!isL(e))c[e[0]]=(c[e[0]]||0)+1})));$('stats').innerHTML='<b>Periods per week:</b> '+Object.entries(c).map(([k,v])=>`${esc(k)} ${v}`).join(' · ')}
+ else{each((g,d,s,e)=>{if(S.view==='fac'?e[2].includes(S.fac):e[3]===S.room)n++});$('stats').innerHTML=`<b>${n}</b> period${n===1?'':'s'} per week (a lab counts once per batch)`}
+
+ // Populate the reference-inspired dashboard using live timetable data (no sample metrics).
+ let subjectCounts={};let lessonRows=[];
+ const targets=S.view==='grp'?[S.g]:GN;
+ for(const group of targets)for(let d=0;d<5;d++)for(let s=0;s<10;s++)for(const e of S.tt[group][d][s])if(!isL(e)){
+  subjectCounts[e[0]]=(subjectCounts[e[0]]||0)+1;
+  lessonRows.push({group,d,s,e});
+ }
+ $('metricClasses').textContent=lessonRows.length;
+ $('metricSubjects').textContent=Object.keys(subjectCounts).length;
+ const conflictCount=list.length;
+ $('healthRing').textContent=conflictCount?'!':'✓';
+ $('healthText').textContent=conflictCount?`${conflictCount} timetable clash${conflictCount===1?'':'es'} need attention.`:'No teacher or room clashes detected.';
+ $('healthBar').style.width=conflictCount?'65%':'100%';
+ $('healthBar').style.background=conflictCount?'linear-gradient(90deg,#e18b67,#ffb26f)':'linear-gradient(90deg,#8d4ec4,#d7b4ff)';
+ const highlights=lessonRows.slice(0,3).map(x=>`<div class="highlight-item"><strong>${esc(x.e[0])} · ${esc(SUB[x.e[0]]||'Class')}</strong><small>${D[x.d]} · ${TM[x.s]} · ${esc(x.e[3])}${S.view==='grp'?'':' · '+esc(x.group)}</small></div>`).join('');
+ $('highlights').innerHTML=highlights||'<div class="highlight-item"><strong>No classes found</strong><small>There are no scheduled lessons in this view.</small></div>';
+
+ $('gBox').hidden=S.view!=='grp';$('fBox').hidden=S.view!=='fac';$('rBox').hidden=S.view!=='room';if($('aiGroup').value!==S.g)$('aiGroup').value=S.g;
+ $('gSel').value=S.g;$('fSel').value=S.fac;$('rSel').value=S.room;$('view').value=S.view;$('undo').disabled=!S.hist.length}
+// ---------- command engine ----------
+const norm=t=>t.toLowerCase().replace(/[.,?!]/g,' ').replace(/\s+/g,' ').trim();
+function slots(t){return[...t.matchAll(/\b(mon|tue|wed|thu|fri)[a-z]*\s*(?:at|@)?\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/g)].map(m=>{let h=+m[2];if(m[4]==='pm'&&h<12)h+=12;if(!m[4]&&h<8)h+=12;const x=h*60+(+m[3]||0);let s=-1;ST.forEach((v,i)=>{if(x>=v)s=i});return{d:DS.indexOf(m[1]),s:x<540||x>=1050?-1:s}})}
+const gre=g=>new RegExp('\\b'+g.toLowerCase().match(/[a-z0-9]+/g).join('[\\s\\-&]*')+'\\b','i');
+function findG(raw){let b=null,l=0;for(const g of GN){const m=raw.match(gre(g));if(m&&(g.length>3||raw.includes(g))&&m[0].length>l){b=g;l=m[0].length}}return b}
+const GEN=new Set(['kumar','singh','kr','ai','aiml','ds','it','cs','eng','sir','mam']),TT=['dr','mr','ms','mrs','md','prof'];
+const toks=f=>norm(f.replace(/\(.*?\)/g,' ')).split(' ').filter(w=>w.length>1&&!TT.includes(w));
+const wre=w=>new RegExp('\\b'+w+'\\b');
+function findF(t){const out=[];let s=t;for(let i=0;i<4;i++){let bs=0,tie=[];
+ for(const f of FAC){const tk=toks(f),key=tk.filter(w=>!GEN.has(w)),hit=tk.filter(w=>wre(w).test(s));if(!(key.length?key.some(w=>hit.includes(w)):hit.length===tk.length))continue;const sc=hit.length/tk.length+hit.length/100;if(sc>bs){bs=sc;tie=[f]}else if(sc===bs)tie.push(f)}
+ if(!tie.length)break;const sig=f=>toks(f).filter(w=>wre(w).test(s)).join(' '),grp={};tie.forEach(f=>(grp[sig(f)]=grp[sig(f)]||[]).push(f));
+ for(const k in grp){const ft=k.split(' '),pos=Math.min(...ft.map(w=>s.search(wre(w))));out.push({pos,f:grp[k]});ft.forEach(w=>{s=s.replace(wre(w),' '.repeat(w.length))})}}
+ return out.sort((a,b)=>a.pos-b.pos).map(x=>x.f)}
+function findS(t,g){const c=Object.keys(SUB).filter(k=>t.includes(k.toLowerCase())||t.includes(norm(SUB[k])));
+ if(!c.length){const w=t.split(' ').filter(x=>x.length>5);for(const k in SUB)if(w.some(x=>norm(SUB[k]).includes(x)))c.push(k)}
+ const have=new Set(S.tt[g].flatMap(d=>d.flatMap(x=>x.map(e=>e[0]))));return c.filter(k=>have.has(k))}
+function findR(t){const m=t.match(/\b([a-z])-?\s?(\d{3}[a-z]?)\b/);if(!m)return null;const r=m[1].toUpperCase()+'-'+m[2].toUpperCase();return ROOMS.includes(r)?r:null}
+const snap=()=>JSON.stringify(S.tt);
+function tryDo(mut){const before=snap(),b=conf().list.length;S.chg=new Set();mut();const c=conf().list;if(c.length>b){S.tt=JSON.parse(before);S.chg=new Set();return c}S.hist.push(before);return null}
+function undo(){if(!S.hist.length)return'Nothing to undo.';S.tt=JSON.parse(S.hist.pop());S.chg=new Set();refreshFac();return'Undone. Timetable restored to the previous version.'}
+const sn=(d,s)=>`${D[d]} ${TM[s]}`,clash=c=>'<ul>'+c.slice(0,3).map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>';
+const amb=a=>`I found several matches: <b>${a.map(esc).join(', ')}</b>. Please type the full name.`;
+const NOCATCH='I did not catch that';
+
+// ---------- faculty work-hours report ----------
+const PMIN=50,MAXH=18; // one period = 50 minutes; warn above 18 hours a week
+function wl(){const m={};each((g,d,sl,e)=>e[2].forEach(f=>{const r=m[f]=m[f]||{f,slots:new Set(),day:[0,0,0,0,0],subj:{},grp:new Set()};const k=d+'|'+sl;if(!r.slots.has(k)){r.slots.add(k);r.day[d]++}
+ const x=r.subj[e[0]]=r.subj[e[0]]||{slots:new Set(),groups:new Set()};x.slots.add(k);x.groups.add(g);r.grp.add(g)}));
+ return Object.values(m).map(r=>({f:r.f,day:r.day,p:r.slots.size,h:r.slots.size*PMIN/60,subj:r.subj,grp:r.grp}))}
+const hh=h=>(Math.round(h*10)/10).toString();
+function repAll(onlyOver){let r=wl().sort((a,b)=>b.p-a.p||a.f.localeCompare(b.f));const all=r,tp=all.reduce((a,x)=>a+x.p,0);if(onlyOver)r=r.filter(x=>x.h>MAXH);
+ if(!r.length)return`No faculty teach more than ${MAXH} hours a week.`;
+ let h=`<b>Faculty workload report</b> (${all.length} faculty, 1 period = ${PMIN} min)<div class="scroll" style="max-height:340px;overflow-y:auto"><table style="min-width:0;font-size:.72rem;border-spacing:2px"><tr><th>Faculty</th>${DS.map(d=>`<th>${d[0].toUpperCase()+d.slice(1)}</th>`).join('')}<th>Periods</th><th>Hours</th></tr>`;
+ r.forEach(x=>{const hi=x.h>MAXH;h+=`<tr><td>${esc(x.f)}</td>${x.day.map(n=>`<td style="text-align:center">${n}</td>`).join('')}<td style="text-align:center">${x.p}</td><td style="text-align:center;font-weight:700" class="${hi?'no':''}">${hh(x.h)}${hi?' ⚠':''}</td></tr>`});
+ const mx=all[0],mn=all[all.length-1];
+ return h+`</table></div>Total: <b>${hh(tp*PMIN/60)} h/week</b> · Average: <b>${hh(tp*PMIN/60/all.length)} h</b> · Busiest: <b>${esc(mx.f)}</b> (${hh(mx.h)} h) · Lightest: <b>${esc(mn.f)}</b> (${hh(mn.h)} h)<br><small>⚠ above ${MAXH} h/week. A lab with several batches counts once per time slot.</small><br><button class="chip" type="button" onclick="dlReport()">⬇ Download CSV</button>`}
+function repOne(f){const x=wl().find(y=>y.f===f);if(!x)return`${esc(f)} has no classes.`;
+ return`<b>${esc(f)}</b>: <b>${x.p} periods = ${hh(x.h)} hours/week</b>${x.h>MAXH?' <span class="no">⚠ above '+MAXH+' h</span>':''}, in ${x.grp.size} group${x.grp.size>1?'s':''}<ul>${D.map((d,i)=>`<li>${d}: ${x.day[i]} period${x.day[i]===1?'':'s'}</li>`).join('')}</ul><b>Subjects:</b><ul>${Object.entries(x.subj).map(([c,v])=>`<li>${esc(c)} ${esc(SUB[c]||'')}: ${v.slots.size} periods (${[...v.groups].sort().map(esc).join(', ')})</li>`).join('')}</ul><button class="chip" type="button" onclick="dlReport()">⬇ Download CSV (all faculty)</button>`}
+function dlReport(){const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+ const rows=[['Faculty',...D,'Periods/week','Hours/week','Groups','Subjects'].map(q).join(',')];
+ wl().sort((a,b)=>b.p-a.p).forEach(x=>rows.push([x.f,...x.day,x.p,hh(x.h),[...x.grp].sort().join('; '),Object.entries(x.subj).map(([c,v])=>c+' '+v.slots.size).join('; ')].map(q).join(',')));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.join('\n')],{type:'text/csv'}));a.download='faculty-workload-GCET-2026-27.csv';a.click()}
+
+// ---------- rename faculty ----------
+function refreshFac(){const set=new Set();each((g,d,sl,e)=>e[2].forEach(f=>set.add(f)));FAC.length=0;FAC.push(...[...set].sort());
+ if(!FAC.includes(S.fac))S.fac=FAC[0];$('fSel').innerHTML=FAC.map(f=>`<option>${esc(f)}</option>`).join('');$('fSel').value=S.fac}
+function cleanName(n){n=n.replace(/^["'`\u201c\u2018\s]+|["'`\u201d\u2019\s.,]+$/g,'').replace(/\s+/g,' ').trim();
+ if(n===n.toLowerCase())n=n.replace(/\b[a-z]/g,c=>c.toUpperCase());
+ return n.replace(/^(dr|mr|ms|mrs|prof)\.?\s+/i,(m,a)=>a[0].toUpperCase()+a.slice(1).toLowerCase()+'. ').replace(/\s+/g,' ').trim()}
+function renameFac(t,raw){
+ const m=raw.match(/^(.*)\s+(?:to|as|into|with)\s+(.+)$/i);if(!m)return'Tell me the new name, e.g. <i>rename '+esc(FAC[3])+' to Dr. New Name</i>.';
+ const before=norm(m[1]);let old=null;
+ if(S.view==='fac'&&/\b(this|current|selected|shown)\b/.test(before))old=S.fac;
+ else{const fs=findF(before);if(!fs.length)return'I could not find that faculty member. Check the spelling or pick one from the Faculty view.';if(fs[0].length>1)return amb(fs[0]);old=fs[0][0];
+  const tk=toks(old),hit=tk.filter(w=>wre(w).test(before)).length;if(tk.length>1&&hit<2)return`Did you mean <b>${esc(old)}</b>? To be safe, type the full name, e.g. <i>rename ${esc(old)} to ${esc(m[2].trim())}</i>.`}
+ const nn=cleanName(m[2]);
+ if(nn.length<3||nn.length>60||!/[a-z]/i.test(nn)||/[<>{}\\\/]/.test(nn))return'That does not look like a valid name. Use letters, for example <i>Dr. Amit Kumar Singh</i>.';
+ if(nn===old)return`${esc(old)} already has that name.`;
+ if(FAC.includes(nn))return`<b>${esc(nn)}</b> is already another faculty member. To hand ${esc(old)}'s classes to them use <i>replace ${esc(old)} with ${esc(nn)}</i>.`;
+ let c=0;tryDo(()=>each((g,d,sl,e)=>{if(e[2].includes(old)){e[2]=e[2].map(f=>f===old?nn:f);c++;S.chg.add(g+d+sl)}}));
+ if(S.fac===old)S.fac=nn;refreshFac();
+ return`Done. <b>${esc(old)}</b> is now <b>${esc(nn)}</b> in ${c} period${c===1?'':'s'} across all groups, the faculty list and the reports. You can undo it.`}
+function handle(raw){
+ const t=norm(raw),sl=slots(t),gm=findG(raw),G=gm||S.g;
+ if(/^undo\b/.test(t))return undo();
+ if(sl.some(x=>x.s<0))return'No class starts at that time. Periods run 09:00–17:30 (09:00, 09:50, 10:45, 11:35, 12:25, 13:15, 14:05, 15:00, 15:50, 16:40), Monday to Friday.';
+ const fs=findF(t),chg=/\b(change|replace|swap|exchange|move|shift|assign|instead)\b/.test(t);
+ if(/\brename\b|\b(change|update|correct|edit|fix)\b.{0,25}\b(name|spelling)\b/.test(t)&&!sl.length&&!/\b(room|group|subject)\b/.test(t.replace(/faculty|teacher/g,'')))return renameFac(t,raw);
+ if(!sl.length&&!chg&&/\b(report|workload|work\s*load|working hours?|work hours?|teaching hours?|hours|hrs|load|overloaded)\b/.test(t)){if(fs.length){if(fs[0].length>1)return amb(fs[0]);return repOne(fs[0][0])}return repAll(/overload|above|more than|heavy|too many/.test(t))}
+ const rm=findR(t),free=/\b(free|available|idle|vacant)\b/.test(t)||/not busy/.test(t);
+ if(free&&sl.length){const{d,s}=sl[0];
+  if(/\b(rooms?|halls?|classrooms?)\b/.test(t)){const used=new Set();each((g,dd,ss,e)=>{if(dd===d&&ss===s)used.add(e[3])});const fr=ROOMS.filter(r=>!used.has(r));return`Rooms free on ${sn(d,s)} (${fr.length}): ${fr.slice(0,40).join(', ')}${fr.length>40?' …':''}.`}
+  const busy=new Set();each((g,dd,ss,e)=>{if(dd===d&&ss===s)e[2].forEach(f=>busy.add(f))});const fr=FAC.filter(f=>!busy.has(f));return`Faculty free on ${sn(d,s)} (${fr.length} of ${FAC.length}): ${fr.slice(0,40).map(esc).join(', ')}${fr.length>40?' …':''}.`}
+ if(rm&&chg&&sl.length&&/room/.test(t)){const{d,s}=sl[0],es=S.tt[G][d][s].filter(e=>!isL(e));if(!es.length)return`Group ${esc(G)} has no class on ${sn(d,s)}.`;
+  const r=tryDo(()=>{es.forEach(e=>e[3]=rm);S.chg.add(G+d+s)});if(r)return`${rm} is not free then:${clash(r)}Ask <i>which rooms are free ${D[d]} ${TM[s].slice(0,5)}</i>.`;S.g=G;S.view='grp';return`Done. ${esc(G)}, ${sn(d,s)} moved to <b>${rm}</b>.`}
+ if(sl.length>=2&&/\b(swap|exchange|move|shift)\b/.test(t)){const[a,b]=sl,g=S.tt[G],x=g[a.d][a.s],y=g[b.d][b.s];
+  if([...x,...y].some(isL))return'I do not move lunch breaks. Pick two class periods.';if(!x.length&&!y.length)return'Both slots are free, so there is nothing to move.';
+  const r=tryDo(()=>{g[a.d][a.s]=y;g[b.d][b.s]=x;S.chg.add(G+a.d+a.s);S.chg.add(G+b.d+b.s)});
+  if(r)return`I could not do that swap because it would cause a clash:${clash(r)}Try another slot, or ask <i>who is free ${D[b.d]} ${TM[b.s].slice(0,5)}</i>.`;
+  S.g=G;S.view='grp';return`Done. ${sn(a.d,a.s)} and ${sn(b.d,b.s)} were exchanged for group ${esc(G)}. No clashes.`}
+ if(fs.length>=2&&chg){if(fs[0].length>1)return amb(fs[0]);if(fs[1].length>1)return amb(fs[1]);const[o,n]=[fs[0][0],fs[1][0]],scope=gm?[gm]:GN;let c=0;
+  const r=tryDo(()=>scope.forEach(g=>S.tt[g].forEach((row,d)=>row.forEach((x,s)=>x.forEach(e=>{if(e[2].includes(o)){e[2]=e[2].map(f=>f===o?n:f);c++;S.chg.add(g+d+s)}})))));
+  if(r)return`Replacing ${esc(o)} with ${esc(n)} would cause clashes:${clash(r)}`;return c?`Done. ${esc(n)} now covers ${c} period${c>1?'s':''} previously taught by ${esc(o)}${gm?' in '+esc(gm):' in all groups'}.`:`${esc(o)} has no classes${gm?' in '+esc(gm):''}.`}
+ if(fs.length===1&&chg&&/faculty|teacher|prof|taught|handle|assign|instead|change|replace/.test(t)){const sb=findS(t,G);
+  if(!sb.length)return`I could not find that subject in group ${esc(G)}. Use a subject code such as <i>${[...new Set(S.tt[G].flatMap(d=>d.flatMap(x=>x.filter(e=>!isL(e)).map(e=>e[0]))))][0]}</i>.`;if(fs[0].length>1)return amb(fs[0]);
+  const n=fs[0][0],code=sb[0];const r=tryDo(()=>S.tt[G].forEach((row,d)=>row.forEach((x,s)=>x.forEach(e=>{if(e[0]===code){e[2]=[n,...e[2].slice(1)];S.chg.add(G+d+s)}}))));
+  if(r)return`${esc(n)} is busy at the same time as some ${code} classes:${clash(r)}Ask <i>who is free Monday 9:00</i> to find another teacher.`;S.g=G;S.view='grp';return`Done. ${code} (${esc(SUB[code])}) in ${esc(G)} is now taught by <b>${esc(n)}</b>. No clashes.`}
+ if(sl.length===1&&!chg&&(fs.length||gm)){const{d,s}=sl[0];
+  if(fs.length){if(fs[0].length>1)return amb(fs[0]);const f=fs[0][0],o=[];each((g,dd,ss,e)=>{if(dd===d&&ss===s&&e[2].includes(f))o.push(`${esc(e[0])} ${esc(SUB[e[0]]||'')} with ${esc(g)} in ${esc(e[3])}`)});return`${esc(f)} on ${sn(d,s)}: ${o.length?o.join('; '):'free'}.`}
+  const es=S.tt[gm][d][s];return`${esc(gm)} on ${sn(d,s)}: ${es.length?es.map(e=>isL(e)?'lunch break':`${esc(e[0])} ${esc(SUB[e[0]]||'')} (${esc(e[2].join(', '))}, ${esc(e[3])})`).join('; '):'free period'}.`}
+ if(!chg&&!sl.length&&(/\b(show|view|open|timetable|schedule)\b/.test(t)||fs.length||gm||rm)){
+  if(rm){S.view='room';S.room=rm;return`Showing room ${rm}.`}
+  if(fs.length){if(fs[0].length>1)return amb(fs[0]);S.view='fac';S.fac=fs[0][0];return`Showing the timetable of ${esc(fs[0][0])}.`}
+  if(gm){S.view='grp';S.g=gm;return`Showing group ${esc(gm)}.`}}
+ return NOCATCH+`. I can: <ul><li>rename a teacher: <i>rename ${esc(FAC[3])} to Dr. New Name</i></li><li>faculty work hours: <i>faculty workload report</i> or <i>working hours of ${esc(FAC[3])}</i></li><li>show a group, teacher or room: <i>show CS-A</i></li><li>find free teachers or rooms: <i>who is free Monday 11:35</i></li><li>look something up: <i>where is ${esc(FAC[3])} Tuesday 10:45</i></li><li>swap periods in a group: <i>swap CS-A Monday 9:00 with Tuesday 9:00</i></li><li>change a teacher: <i>change faculty of AAS103D to ${esc(FAC[5])} in CS-A</i></li><li>move a room: <i>change room of CS-A Monday 9:00 to D-310</i></li></ul>`}
+function say(cls,html,isText){const m=document.createElement('div');m.className='m '+cls;if(isText)m.textContent=html;else m.innerHTML=html;$('log').appendChild(m);$('log').scrollTop=1e9;return m}
+const AI={on:false};
+async function aiRewrite(text){try{const subs=Object.entries(SUB).map(([k,v])=>`${k} ${v}`);
+ const r=await fetch('/api/interpret',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,context:{group:S.g,groups:GN,subjects:subs,faculty:FAC}})});
+ if(!r.ok){let j={};try{j=await r.json()}catch{}return{err:r.status===429&&!j.error?'Too many AI requests, please wait a minute.':(j.error||'The AI service is not available right now.')}}
+ const j=await r.json();return{cmd:j.command&&j.command!=='NONE'?j.command:null,cmds:Array.isArray(j.commands)?j.commands:[]}}catch(e){return{err:'Could not reach the AI service.'}}}
+let busy=false;
+async function send(text){text=(text||$('msg').value).trim();if(!text||busy)return;$('msg').value='';say('u',text,true);let out=handle(text);
+ if(out.startsWith(NOCATCH)&&AI.on){busy=true;const m=say('a','<i>Thinking…</i>');const r=await aiRewrite(text);
+  if(r.cmd){const done=(r.cmds.length?r.cmds:[r.cmd]).map(c=>[c,handle(c)]).filter(x=>!x[1].startsWith(NOCATCH));m.innerHTML=done.length?done.map(x=>`<small style="opacity:.7">Understood as: <i>${esc(x[0])}</i></small><br>${x[1]}`).join('<hr style="border:0;border-top:1px solid #ffffff1a;margin:8px 0">'):out}else m.innerHTML=(r.err?esc(r.err)+'<br>':'')+out;busy=false}
+ else say('a',out);render()}
+const HEALTH={};
+function setAIBadges(on,text){$('aiPill').className='ai-pill '+(on?'on':'off');$('aiPillText').textContent=text;$('chatStatus').className='ai-status '+(on?'on':'off');$('chatStatus').innerHTML='<i></i> '+(on?'AI ONLINE':'COMMANDS ONLY')}
+function checkHealth(){return fetch('/api/health').then(r=>r.json()).then(j=>{Object.assign(HEALTH,j,{server:true});
+  AI.on=!!j.ai;$('msg').placeholder=j.ai?'Ask naturally or describe a timetable change…':'Try: show CS-A · who is free Monday 11:35…';
+  setAIBadges(j.ai,j.ai?`AI ready · ${j.provider} ${j.model}`:(j.reason||'AI is not available'));
+  const t=$('excelUseAI');t.disabled=!j.ai;t.closest('.toggle').classList.toggle('off',!j.ai);if(!j.ai)t.checked=false;
+  if(!j.excel)$('dropSub').textContent='CSV works now · run "npm install" once to enable .xlsx and .xls';
+ }).catch(()=>{HEALTH.server=false;AI.on=false;$('msg').placeholder='Use a timetable command, or start the planner server…';
+  setAIBadges(false,'Server not running: start it with start-online');$('excelUseAI').checked=false;$('excelUseAI').disabled=true;$('excelUseAI').closest('.toggle').classList.add('off')})}
+checkHealth();
+function chips(){const g=S.g,e=S.tt[g].flatMap(d=>d).flat().find(e=>!isL(e)&&e[4]===''),f=e?e[2][0]:FAC[0],f2=FAC.find((x,i)=>i>=Math.min(7,FAC.length-1)&&x!==f)||FAC.find(x=>x!==f)||f;
+ $('chips').innerHTML=[`Show ${g}`,`Who is free Monday 11:35`,`Faculty workload report`,`Working hours of ${f}`,`Which rooms are free Friday 10:45`,`Where is ${f} Tuesday 10:45`,`Swap ${g} Monday 9:00 with Tuesday 9:00`,e?`Change faculty of ${e[0]} to ${f2} in ${g}`:`Show ${f2}`,`Change room of ${g} Monday 9:00 to D-310`].map(x=>`<button class="chip" type="button">${esc(x)}</button>`).join('')}
+function reset(){GN.splice(0,GN.length,...ORIGINAL_GROUPS);S.tt=copy(DATA.g);S.g=GN[0];S.view='grp';$('activeClassName').textContent=S.g;ROOMS.splice(0,ROOMS.length,...ORIGINAL_ROOMS);const imported=BRANCHES?.findIndex(b=>b.name==='Imported from Excel')??-1;if(imported>=0)BRANCHES.splice(imported,1);S.hist=[];S.chg=new Set();SUB_RESET();refreshFac();if(typeof rebuildSelectors==='function')rebuildSelectors();render();chips();$('log').innerHTML='';if(typeof facRefresh==='function')facRefresh();
+ say('a',`Hi! I have the <b>official B.Tech First Year timetable for 2026-27</b> loaded: ${GN.length} groups, ${FAC.length} faculty and ${ROOMS.length} rooms (updated 22-9-26). Ask me to show any group, teacher or room, find free teachers or rooms, or change a slot, teacher or room. I check every change against all groups for teacher and room clashes, and you can undo it.`)}
+$('gSel').innerHTML=GN.map(g=>`<option>${esc(g)}</option>`).join('');$('fSel').innerHTML=FAC.map(f=>`<option>${esc(f)}</option>`).join('');$('rSel').innerHTML=ROOMS.map(r=>`<option>${esc(r)}</option>`).join('');
+$('view').onchange=e=>{S.view=e.target.value;render()};$('gSel').onchange=e=>{S.g=e.target.value;render();chips()};$('fSel').onchange=e=>{S.fac=e.target.value;render()};$('rSel').onchange=e=>{S.room=e.target.value;render()};
+$('reset').onclick=reset;$('go').onclick=()=>send();$('msg').onkeydown=e=>{if(e.key==='Enter')send()};$('undo').onclick=()=>{say('a',undo());render()};
+$('chips').onclick=e=>{if(e.target.classList.contains('chip'))send(e.target.textContent)};
+
+// ---------- student navigation: branch -> section -> timetable ----------
+const BRANCHES=[
+ {name:'Computer Science & Engineering',short:'CSE',groups:['CS-A','CS-B','CS-C','CS-HINDI'],icon:'⌘'},
+ {name:'CSE (Artificial Intelligence)',short:'CSE · AI',groups:['CS AI-A','CS AI-B','CS AI-C'],icon:'✧'},
+ {name:'CSE (AI & Machine Learning)',short:'CSE · AI & ML',groups:['CS AI & ML-A','CS AI & ML-B','CS AI & ML-C','AI & ML'],icon:'◈'},
+ {name:'CSE (Data Science)',short:'CSE · DS',groups:['CS DS-A','CS DS-B','CS DS-C'],icon:'◉'},
+ {name:'Information Technology',short:'IT',groups:['IT-A','IT-B'],icon:'⌁'},
+ {name:'Electronics & Communication',short:'ECE',groups:['EC-A','EC-ACT','EC-B','EC-C'],icon:'⌬'},
+ {name:'Electrical Engineering',short:'EE',groups:['EE','EEE'],icon:'ϟ'},
+ {name:'Electronics (VLSI Design)',short:'EL-VLSI',groups:['EL-VLSI'],icon:'▦'},
+ {name:'Civil Engineering',short:'CE',groups:['CE'],icon:'⌂'},
+ {name:'Mechanical Engineering',short:'ME',groups:['ME'],icon:'⚙'}
+].map(b=>({...b,groups:b.groups.filter(g=>GN.includes(g))})).filter(b=>b.groups.length);
+let selectedBranch=null;
+function showBranches(){
+ showScreen('branchScreen');
+ $('branchChoices').innerHTML=BRANCHES.map((b,i)=>`<button type="button" class="pick-card" data-branch="${i}"><span class="pick-icon">${b.icon}</span><span class="pick-copy"><strong>${esc(b.name)}</strong><small>${b.groups.length} class option${b.groups.length===1?'':'s'}</small></span><span class="pick-arrow">›</span></button>`).join('');
+}
+function showClasses(index){
+ selectedBranch=BRANCHES[index];if(!selectedBranch)return;
+ showScreen('classScreen');
+ $('chosenBranch').textContent=selectedBranch.short;
+ $('classChoices').innerHTML=selectedBranch.groups.map(g=>`<button type="button" class="pick-card" data-group="${esc(g)}"><span class="pick-icon">▤</span><span class="pick-copy"><strong>${esc(g)}</strong><small>${g===selectedBranch.name?'Class group':'Section / class group'} · View weekly timetable</small></span><span class="pick-arrow">›</span></button>`).join('');
+}
+function openClass(group){
+ if(!GN.includes(group))return;
+ S.g=group;S.view='grp';
+ $('gSel').value=group;$('view').value='grp';
+ $('activeClassName').textContent=group;
+ S.opened=true;showScreen('appScreen');
+  render();chips();
+}
+$('branchChoices').onclick=e=>{const card=e.target.closest('[data-branch]');if(card)showClasses(Number(card.dataset.branch))};
+$('classChoices').onclick=e=>{const card=e.target.closest('[data-group]');if(card)openClass(card.dataset.group)};
+$('backBranch').onclick=showBranches;
+// Class/branch navigation is available from the fixed left rail on the dashboard.
+
+// ---------- pages: Student / Faculty portal / AI Studio ----------
+const SCREENS=['branchScreen','classScreen','appScreen','facultyScreen','aiScreen'];
+function showScreen(id){SCREENS.forEach(x=>$(x).hidden=x!==id);
+ const page=id==='facultyScreen'?'faculty':id==='aiScreen'?'ai':'student';
+ document.querySelectorAll('[data-rail] .rail-btn[data-go],.top-nav [data-go]').forEach(b=>b.classList.toggle('active',b.dataset.go===page));
+ const h='#'+page;if(location.hash!==h&&!(page==='student'&&!location.hash))history.replaceState(null,'',h);window.scrollTo(0,0)}
+function go(page){
+ if(page==='faculty'){showScreen('facultyScreen');facRefresh();return}
+ if(page==='ai'){showScreen('aiScreen');$('aiGroup').value=S.g;$('log').scrollTop=1e9;return}
+ if(S.opened)showScreen('appScreen'),render();else showBranches()}
+function buildRails(){document.querySelectorAll('[data-rail]').forEach(r=>{
+ r.innerHTML=`<div class="rail-logo">✦</div><div class="rail-tools">
+  <button type="button" class="rail-btn" data-go="student" data-tip="Student timetable" aria-label="Student timetable">⌂</button>
+  <button type="button" class="rail-btn" data-go="faculty" data-tip="Faculty portal" aria-label="Faculty portal">◎</button>
+  <button type="button" class="rail-btn" data-go="ai" data-tip="AI Studio: upload &amp; prompt" aria-label="AI Studio">✦</button>
+  <i class="rail-sep"></i>
+  <button type="button" class="rail-btn" data-act="class" data-tip="Change class" aria-label="Change class">▦</button>
+  <button type="button" class="rail-btn" data-act="reset" data-tip="Reset to official timetable" aria-label="Reset timetable">↻</button>
+ </div><div class="rail-bottom"><span>GCET</span></div>`})}
+buildRails();
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go],[data-act]');if(!b)return;
+ if(b.dataset.go)go(b.dataset.go);
+ else if(b.dataset.act==='class')showBranches();
+ else if(b.dataset.act==='reset'){if(confirm('Reset to the official timetable? Changes and any imported Excel timetable will be cleared.'))reset()}});
+window.addEventListener('hashchange',()=>go((location.hash||'#student').slice(1)));
+
+// ---------- AI Studio: Excel upload ----------
+const excelInput=$('excelFile'),excelStatus=$('excelImportStatus'),drop=$('dropZone');let excelChosen=null;
+function setExcelStatus(message,kind=''){excelStatus.textContent=message;excelStatus.className='excel-import-status '+kind;}
+function chooseExcel(file){if(!file)return;const ext=file.name.split('.').pop().toLowerCase();
+ if(!['xlsx','xls','csv'].includes(ext)){setExcelStatus('Please choose an .xlsx, .xls or .csv file.','error');return}
+ if(file.size>7*1024*1024){setExcelStatus('File is too large. Please keep it under 7 MB.','error');return}
+ excelChosen=file;drop.classList.add('has-file');$('dropTitle').textContent=file.name;$('dropSub').textContent=`${(file.size/1024).toFixed(0)} KB · click to choose a different file`;
+ $('excelImportAction').disabled=false;setExcelStatus('Ready. Add instructions if you like, then press Generate timetable.')}
+excelInput.addEventListener('change',()=>{chooseExcel(excelInput.files?.[0]);excelInput.value=''});
+['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>chooseExcel(e.dataTransfer?.files?.[0]));
+$('excelImportAction').onclick=()=>importExcel(excelChosen);
+function excelDayIndex(value){const s=String(value||'').toLowerCase().trim();if(!s)return -1;return ['monday','tuesday','wednesday','thursday','friday'].findIndex(d=>d===s||(s.length>=2&&d.startsWith(s)));}
+function excelMinutes(value){const s=String(value||'').trim().toLowerCase().replace(/\s/g,'').replace('.',':');
+ const m=s.match(/^(\d{1,2})(?::(\d{2}))?(am|pm)?/);if(!m)return -1;
+ let hour=+m[1],minute=+(m[2]||0);if(m[3]==='pm'&&hour<12)hour+=12;if(m[3]==='am'&&hour===12)hour=0;if(!m[3]&&hour<8)hour+=12;return hour*60+minute}
+function excelSlotIndex(value){const mins=excelMinutes(value);if(mins<0)return -1;let best=-1,delta=999;
+ ST.forEach((v,i)=>{const d=Math.abs(v-mins);if(d<delta){delta=d;best=i}});return delta<=5?best:-1;}
+// One generation attempt; a seeded jitter lets later attempts explore different placements.
+function buildOnce(rows,unavailable,seed){
+ let rnd=seed||1;const rand=()=>(rnd=(rnd*16807)%2147483647)/2147483647;
+ const groups=[...new Set(rows.map(r=>r.group))];
+ const timetable=Object.fromEntries(groups.map(g=>[g,Array.from({length:5},()=>Array.from({length:10},()=>[]))]));
+ for(const g of groups)for(let d=0;d<5;d++)timetable[g][d][4].push(['LUNCH','X',[],'','']);
+ const teacherAt=new Map(),roomAt=new Map(),groupAt=new Map(),dayLoad=new Map(),subjectDay=new Map(),key=(...a)=>a.join('|'),tasks=[];
+ for(const u of unavailable||[]){const d=excelDayIndex(u.day);if(d<0)continue;const a=excelMinutes(u.from||'09:00'),b=excelMinutes(u.to||'17:30');
+  ST.forEach((st,s)=>{if(st+50>(a<0?0:a)&&st<(b<0?2000:b))teacherAt.set(key(d,s,u.faculty),{blocked:true})})}
+ for(const r of rows){for(let n=0;n<r.periodsPerWeek/r.duration;n++)tasks.push(r.fixed&&n>0?{...r,taskNo:n,fixed:false,preferredDay:'',preferredTime:'',r:rand()}:{...r,taskNo:n,r:rand()})} // a fixed row pins its first session; the rest are placed freely
+ tasks.sort((a,b)=>(Number(b.fixed)-Number(a.fixed))||(b.duration-a.duration)||(b.faculty.length-a.faculty.length)||(seed>1?a.r-b.r:0));
+ const placements=[];
+ const realF=t=>t.faculty.filter(f=>f!=='TBA');
+ function canPlace(t,d,s){
+  if(s+t.duration>10)return false;for(let i=0;i<t.duration;i++)if(s+i===4)return false;
+  for(let i=0;i<t.duration;i++){const sl=s+i;
+   for(const f of realF(t))if(teacherAt.has(key(d,sl,f)))return false;
+   if(t.room&&roomAt.has(key(d,sl,t.room)))return false;
+   const occupants=groupAt.get(key(d,sl,t.group))||[];
+   if(occupants.some(x=>!t.batch||!x.batch||x.batch===t.batch))return false;
+  }return true}
+ function reserve(t,d,s){for(let i=0;i<t.duration;i++){const sl=s+i;
+  for(const f of realF(t))teacherAt.set(key(d,sl,f),t);if(t.room)roomAt.set(key(d,sl,t.room),t);
+  const k=key(d,sl,t.group);if(!groupAt.has(k))groupAt.set(k,[]);groupAt.get(k).push(t);
+  const dk=key(t.group,d);dayLoad.set(dk,(dayLoad.get(dk)||0)+1);const sk=key(t.group,d,t.subject);subjectDay.set(sk,(subjectDay.get(sk)||0)+1);
+  timetable[t.group][d][sl].push([t.subject,t.type,t.faculty,t.room,t.batch||'']);}}
+ for(const t of tasks){const pd=excelDayIndex(t.preferredDay),ps=excelSlotIndex(t.preferredTime);
+  if(t.fixed&&(pd<0||ps<0))throw Error(`${t.group} ${t.subject}: a fixed slot needs a weekday and one of the period start times (09:00, 09:50, 10:45, 11:35, 13:15, 14:05, 15:00, 15:50, 16:40).`);
+  const candidates=[];for(let d=0;d<5;d++)for(let s=0;s<10;s++){
+   if(t.fixed&&(d!==pd||s!==ps)||!canPlace(t,d,s))continue;
+   const score=(dayLoad.get(key(t.group,d))||0)*2.1+(subjectDay.get(key(t.group,d,t.subject))||0)*5+s*.08+(pd>=0&&d!==pd?8:0)+(ps>=0&&s!==ps?3:0)+(seed>1?rand()*2.5:0);
+   candidates.push({d,s,score})}
+  candidates.sort((a,b)=>a.score-b.score);
+  if(!candidates.length){const e=Error(`Could not place ${t.subject} for ${t.group}${t.batch?' batch '+t.batch:''} (${t.duration} consecutive period${t.duration>1?'s':''}, ${t.faculty.join(', ')}). ${t.fixed?'Its fixed slot clashes with another class or an unavailable teacher.':'The teacher, room or group has no free slot left. Reduce the weekly periods or add another teacher or room.'}`);e.depth=placements.length;throw e}
+  const pick=candidates[0];reserve(t,pick.d,pick.s);placements.push({group:t.group,subject:t.subject,day:D[pick.d],time:TM[pick.s],duration:t.duration})}
+ return {timetable,groups,placements}}
+function buildFromExcel(rows,unavailable){let worst=null;
+ for(let attempt=1;attempt<=60;attempt++){try{return buildOnce(rows,unavailable,attempt===1?1:attempt*7919)}catch(e){if(!worst||e.depth>worst.depth)worst=e;if(/fixed slot needs/.test(e.message))break}}
+ throw worst}
+function rebuildSelectors(){
+ $('gSel').innerHTML=GN.map(g=>`<option>${esc(g)}</option>`).join('');
+ $('aiGroup').innerHTML=GN.map(g=>`<option>${esc(g)}</option>`).join('');$('aiGroup').value=S.g;
+ $('fSel').innerHTML=FAC.map(f=>`<option>${esc(f)}</option>`).join('');
+ $('rSel').innerHTML=ROOMS.map(r=>`<option>${esc(r)}</option>`).join('');}
+async function importExcel(file){
+ if(!file){setExcelStatus('Choose an Excel or CSV file first.','error');return}
+ if(HEALTH.server===false){setExcelStatus('The planner server is not running. Start it with start-online.bat (Windows) or ./start-online.sh, then open http://localhost:3000.','error');return}
+ const useAI=$('excelUseAI').checked,note=$('excelNote').value.trim();
+ setExcelStatus(useAI?'Uploading… the AI is reading your sheet. Large sheets can take up to a minute.':'Reading the sheet and checking its columns…');
+ $('excelImportAction').disabled=true;$('excelResult').hidden=true;
+ try{
+  const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error('Could not read the selected file.'));reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.readAsDataURL(file)});
+  const response=await fetch('/api/parse-excel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({filename:file.name,data:base64,instructions:useAI?note:'',mode:useAI?'auto':'columns'})});
+  let parsed={};try{parsed=await response.json()}catch{}
+  if(!response.ok)throw Error(parsed.error||`Upload failed (${response.status}).`);
+  setExcelStatus(`${parsed.source==='ai'?'AI read':'Read'} ${parsed.rowCount} requirement rows. Generating a clash-free weekly timetable…`);
+  await new Promise(r=>setTimeout(r,30));
+  const generated=buildFromExcel(parsed.rows,parsed.unavailable);
+  // Commit only after the complete timetable has been generated successfully.
+  for(const r of parsed.rows)SUB[r.subject]=r.subjectName||r.subject;
+  S.tt=generated.timetable;GN.splice(0,GN.length,...generated.groups);refreshFac();
+  ROOMS.splice(0,ROOMS.length,...[...new Set(generated.groups.flatMap(g=>S.tt[g].flatMap(day=>day.flatMap(slot=>slot.map(e=>e[3]).filter(Boolean)))))].sort());
+  S.hist=[];S.chg=new Set();S.g=GN[0];S.view='grp';S.opened=true;rebuildSelectors();$('view').value='grp';$('gSel').value=S.g;
+  const old=BRANCHES.findIndex(b=>b.name==='Imported from Excel');if(old>=0)BRANCHES.splice(old,1);
+  BRANCHES.push({name:'Imported from Excel',short:'EXCEL',groups:[...GN],icon:'▤'});
+  $('activeClassName').textContent=S.g;render();chips();
+  const fac=FAC.filter(f=>f!=='TBA').length;
+  setExcelStatus(`Done. Generated ${generated.placements.length} scheduled blocks for ${GN.length} class group(s) with no teacher, room or batch clashes.`,'success');
+  const list=a=>a.length?'<ul>'+a.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':'';
+  const tba=parsed.rows.some(r=>r.faculty.includes('TBA'));
+  $('excelResult').innerHTML=`<h3>✓ Timetable generated</h3>
+   ${GN.length} group${GN.length>1?'s':''} · ${fac} faculty · ${ROOMS.length} room${ROOMS.length===1?'':'s'} · read by ${parsed.source==='ai'?'AI ('+esc(parsed.model||'')+')':'template columns'}${(parsed.unavailable||[]).length?` · ${parsed.unavailable.length} teacher availability rule${parsed.unavailable.length>1?'s':''} applied`:''}
+   <div class="groups">${GN.map(g=>`<button type="button" data-open-group="${esc(g)}">${esc(g)} →</button>`).join('')}</div>
+   ${parsed.notes?.length?'<b>AI notes</b>'+list(parsed.notes):''}
+   ${parsed.warnings?.length||tba?'<div class="warn"><b>Check these</b>'+list([...(parsed.warnings||[]),...(tba?['Some classes have no teacher in the sheet and are marked TBA.']:[])])+'</div>':''}
+   <details><summary>Show the ${parsed.rows.length} requirement rows used</summary><div class="scroll"><table><tr><th>Group</th><th>Subject</th><th>Faculty</th><th>Room</th><th>Type</th><th>Per week</th><th>Batch</th><th>Fixed</th></tr>${parsed.rows.slice(0,300).map(r=>`<tr><td>${esc(r.group)}</td><td>${esc(r.subject)}</td><td>${esc(r.faculty.join(', '))}</td><td>${esc(r.room)}</td><td>${r.type==='P'?'Lab':'Lecture'}</td><td>${r.periodsPerWeek}${r.duration>1?' ('+r.duration+'×)':''}</td><td>${esc(r.batch)}</td><td>${r.fixed?esc(r.preferredDay+' '+r.preferredTime):''}</td></tr>`).join('')}</table></div></details>`;
+  $('excelResult').hidden=false;
+  say('a',`<b>New timetable generated from ${esc(file.name)}.</b> ${GN.length} group(s), ${generated.placements.length} scheduled blocks. Ask me to change anything, for example <i>swap ${esc(S.g)} Monday 9:00 with Tuesday 9:00</i>.`);
+ }catch(err){setExcelStatus(err.message||'Could not generate a timetable from this workbook.','error');}
+ finally{$('excelImportAction').disabled=!excelChosen;}
+}
+$('excelResult').addEventListener('click',e=>{const b=e.target.closest('[data-open-group]');if(b)openClass(b.dataset.openGroup)});
+$('aiGroup').onchange=e=>{S.g=e.target.value;S.view='grp';render();chips()};
+$('aiOpenTT').onclick=()=>openClass(S.g);
+
+// ---------- Faculty portal ----------
+const FACKEY='gcet-faculty';let facMe=null;
+try{facMe=localStorage.getItem(FACKEY)}catch{}
+function facMatch(q){q=norm(q||'');if(!q)return null;const exact=FAC.find(f=>norm(f)===q);if(exact)return exact;
+ const hits=findF(q);if(hits.length&&hits[0].length===1)return hits[0][0];
+ const sub=FAC.filter(f=>norm(f).includes(q));return sub.length===1?sub[0]:null}
+function facList(){const q=norm($('facSearch').value||''),counts={};each((g,d,s,e)=>e[2].forEach(f=>{counts[f]=counts[f]||new Set();counts[f].add(d+'|'+s)}));
+ const list=FAC.filter(f=>f!=='TBA'&&(!q||norm(f).includes(q)));
+ $('facGrid').innerHTML=list.map(f=>`<button type="button" data-fac="${esc(f)}">${esc(f)}<small>${counts[f]?counts[f].size:0} periods a week</small></button>`).join('')||'<p>No faculty match that search.</p>'}
+function facRefresh(){$('facList').innerHTML=FAC.filter(f=>f!=='TBA').map(f=>`<option value="${esc(f)}">`).join('');
+ if(facMe&&!FAC.includes(facMe))facMe=null;
+ $('facEmpty').hidden=!!facMe;$('facBody').hidden=!facMe;$('facSwitch').hidden=!facMe;
+ if(facMe){$('facPick').value=facMe;facRender()}else facList()}
+function facSet(f){facMe=f;try{localStorage.setItem(FACKEY,f)}catch{}facRefresh()}
+function facSlots(f){const out=[];each((g,d,s,e)=>{if(e[2].includes(f))out.push({g,d,s,e})});return out}
+function facRender(){const f=facMe,mine=facSlots(f),x=wl().find(y=>y.f===f)||{p:0,h:0,grp:new Set(),subj:{},day:[0,0,0,0,0]};
+ $('facTitle').textContent=`${f} · weekly timetable`;
+ $('facPeriods').textContent=x.p;$('facHours').textContent=hh(x.h);$('facGroups').textContent=x.grp.size;$('facSubjCount').textContent=Object.keys(x.subj).length;
+ $('facHoursNote').textContent=x.h>MAXH?`Above the ${MAXH} h/week limit`:`Limit ${MAXH} h/week`;$('facHoursNote').className=x.h>MAXH?'over':'';
+ let h='<table><thead><tr><th>Time</th>'+D.map(d=>`<th>${d}</th>`).join('')+'</tr></thead><tbody>';
+ TM.forEach((t,s)=>{h+=`<tr><td class="t">${t}</td>`;for(let d=0;d<5;d++){const here=mine.filter(m=>m.d===d&&m.s===s);
+  h+='<td>'+(s===4&&!here.length?'<div class="c lunch">🍽 Lunch break</div>':here.map(m=>ent(m.e,m.g,1,false,false)).join('')||'<div class="c free">Free</div>')+'</td>'}h+='</tr>'});
+ $('facTT').innerHTML=h+'</tbody></table>';
+ const now=new Date(),wd=now.getDay(),mins=now.getHours()*60+now.getMinutes(),isWeekday=wd>=1&&wd<=5,dayIdx=isWeekday?wd-1:0;
+ $('facTodayKicker').textContent=isWeekday?`TODAY · ${D[dayIdx].toUpperCase()}`:'NEXT · MONDAY';
+ const today=mine.filter(m=>m.d===dayIdx).sort((a,b)=>a.s-b.s);
+ const seen=new Set(),rows=today.filter(m=>{const k=m.s+'|'+m.e[0]+'|'+m.g;if(seen.has(k))return false;seen.add(k);return true});
+ $('facToday').innerHTML=rows.map(m=>{const cur=isWeekday&&mins>=ST[m.s]&&mins<ST[m.s]+50,next=isWeekday&&!cur&&ST[m.s]>mins&&rows.find(r=>ST[r.s]>mins)===m;
+  return`<div class="highlight-item${cur?' now':''}">${cur?'<span class="tag">NOW</span>':next?'<span class="tag">NEXT</span>':''}<strong>${TM[m.s]} · ${esc(m.e[0])} ${esc(SUB[m.e[0]]||'')}</strong><small>${esc(m.g)}${m.e[4]?' · Batch '+esc(m.e[4]):''} · 📍 ${esc(m.e[3]||'room TBA')}</small></div>`}).join('')||`<div class="highlight-item"><strong>No classes ${isWeekday?'today':'on Monday'}</strong><small>Enjoy the free day.</small></div>`;
+ const busy=new Set(mine.map(m=>m.d+'|'+m.s));
+ $('facFree').innerHTML=D.map((d,i)=>{const fr=TM.map((t,s)=>s!==4&&!busy.has(i+'|'+s)?t.slice(0,5):null).filter(Boolean);return`<div><b>${DS[i][0].toUpperCase()+DS[i].slice(1)}</b>${fr.length?fr.map(t=>`<span>${t}</span>`).join(''):'<i>fully booked</i>'}</div>`}).join('');
+ $('facSubjects').innerHTML=Object.entries(x.subj).map(([c,v])=>`<div class="highlight-item"><strong>${esc(c)} · ${esc(SUB[c]||'')}</strong><small>${v.slots.size} period${v.slots.size>1?'s':''}/week · ${[...v.groups].sort().map(esc).join(', ')}</small></div>`).join('')||'<div class="highlight-item"><strong>No classes assigned</strong><small>This name has no periods in the current timetable.</small></div>'}
+function facCsv(){const q=v=>'"'+String(v).replace(/"/g,'""')+'"',rows=[['Day','Time','Subject code','Subject','Group','Batch','Room','Co-teachers'].map(q).join(',')];
+ facSlots(facMe).sort((a,b)=>a.d-b.d||a.s-b.s).forEach(m=>rows.push([D[m.d],TM[m.s],m.e[0],SUB[m.e[0]]||'',m.g,m.e[4],m.e[3],m.e[2].filter(f=>f!==facMe).join('; ')].map(q).join(',')));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+rows.join('\n')],{type:'text/csv'}));a.download=`timetable-${facMe.replace(/[^a-z0-9]+/gi,'-')}.csv`;a.click()}
+$('facOpen').onclick=()=>{const f=facMatch($('facPick').value);if(f)facSet(f);else{facMe=null;$('facEmpty').hidden=false;$('facBody').hidden=true;$('facSearch').value=$('facPick').value;facList();$('facSearch').focus()}};
+$('facPick').onkeydown=e=>{if(e.key==='Enter')$('facOpen').click()};
+$('facSearch').oninput=facList;
+$('facGrid').onclick=e=>{const b=e.target.closest('[data-fac]');if(b)facSet(b.dataset.fac)};
+$('facSwitch').onclick=()=>{facMe=null;try{localStorage.removeItem(FACKEY)}catch{}$('facPick').value='';facRefresh();$('facSearch').focus()};
+$('facCsv').onclick=facCsv;$('facPrint').onclick=()=>window.print();
+
+reset();
+rebuildSelectors();
+go((location.hash||'#student').slice(1));
+</script>
+</body>
+</html>

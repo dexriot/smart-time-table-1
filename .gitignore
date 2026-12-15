@@ -1,0 +1,4 @@
+node_modules/
+openai.key
+openai.key.txt
+.env
